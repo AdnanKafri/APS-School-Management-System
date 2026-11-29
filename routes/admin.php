@@ -2,6 +2,13 @@
 
 use Illuminate\Support\Facades\Route;
 
+// Dedicated persisted type-2 guard returns 403 before any global state access.
+Route::prefix('SMT/admin/student-grade-restrictions/global')->group(function () {
+    Route::get('status', 'Admin\GlobalGradeVisibilityController@status')->name('admin.student_grade_global.status');
+    Route::post('/', 'Admin\GlobalGradeVisibilityController@update')->name('admin.student_grade_global.update');
+    Route::get('history', 'Admin\GlobalGradeVisibilityController@history')->name('admin.student_grade_global.history');
+});
+
 // ============================================================
 // SECURITY FIX: /SMT/admin/* routes now require type=2 (Admin)
 // Previously: only 'auth' — any logged-in user could access.
@@ -10,6 +17,10 @@ use Illuminate\Support\Facades\Route;
 // ============================================================
 Route::group(['middleware' => ['web', 'auth', 'roleadmin']], function () {
   Route::group(['prefix' => 'SMT/admin'], function () {
+    Route::get('student-grade-restrictions', 'Admin\StudentGradeRestrictionController@index')->name('admin.student_grade_restrictions.index');
+    Route::get('student-grade-restrictions/sections', 'Admin\StudentGradeRestrictionController@sections')->name('admin.student_grade_restrictions.sections');
+    Route::post('student-grade-restrictions', 'Admin\StudentGradeRestrictionController@update')->name('admin.student_grade_restrictions.update');
+    Route::get('student-grade-restrictions/{studentId}/history', 'Admin\StudentGradeRestrictionController@history')->where('studentId', '[1-9][0-9]*')->name('admin.student_grade_restrictions.history');
 
 
     Route::get('/all_workschedule/{id}', 'ReportController@all_workschedule')->name('all_workschedule');

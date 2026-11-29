@@ -37,6 +37,8 @@ class supervisorscontroller extends Controller
     
         public function __construct()
     {
+        $this->middleware(\App\Http\Middleware\AuthorizeSupervisorAcademicContext::class)
+            ->only(['book_details', 'file_answers', 'StudentsRoomLesson', 'students_rooms', 'student_results']);
         $this->middleware(function($request,$next){
             if (session('success')) {
                 Alert::success(session('success'));
@@ -172,7 +174,8 @@ class supervisorscontroller extends Controller
         $supervisor_id = Auth::user()->supervisor_id;
         $supervisor = Supervisor::find($supervisor_id);
 
-        $book_details = Lesson_teacher_room_term_exam::where('lecture_id', $lecture_id)->orderBy("id", 'desc')->get();
+        $book_details = Lesson_teacher_room_term_exam::where('lecture_id', $lecture_id)
+            ->where('room_id', $room_id)->where('lesson_id', $lesson_id)->orderBy("id", 'desc')->get();
 
         $lesson = Lesson::find($lesson_id);
         $videos = $book_details->where('type', '0');
@@ -180,16 +183,11 @@ class supervisorscontroller extends Controller
 
         $tests = $book_details->where('type', '1');
 
-        $quizes =  Lesson_teacher_room_term_exam::where('lesson_id', $lesson_id)
-        ->where('room_id', $room_id)->where('lecture_id', $lecture_id)->orderBy("id", 'desc')
-        ->where('type', '2')->orWhere('type', '5')->get();
+        $quizes = $book_details->whereIn('type', ['2', '5']);
 
-        $exams =  Lesson_teacher_room_term_exam::where('lesson_id', $lesson_id)
-        ->where('room_id', $room_id)->where('lecture_id', $lecture_id)->orderBy("id", 'desc')
-        ->where('type', '3')->orWhere('type', '5')->get();
+        $exams = $book_details->whereIn('type', ['3', '5']);
 
-       $quizes1  =  Lesson_teacher_room_term_exam::where('lecture_id', $lecture_id)->orderBy("id", 'desc')
-       ->where('type', '7')->orWhere('type', '8')->get();
+       $quizes1 = $book_details->whereIn('type', ['7', '8']);
         $additions = $book_details->where('type', '4');
 
         $date = new DateTime();
@@ -259,11 +257,14 @@ class supervisorscontroller extends Controller
 
         $room = Room::find($room_id);
 
-        $students = $room->with('student.student_lesson_teacher_room_term_exam')->with('student.exam_result')->get();
+        $students = Room::whereKey($room_id)->with([
+            'student.student_lesson_teacher_room_term_exam' => fn ($q) => $q->where('exam_id', $exam_id),
+            'student.exam_result' => fn ($q) => $q->where('exam_id', $exam_id),
+        ])->get();
 
         $exam1 = Lesson_teacher_room_term_exam::find($exam_id);
-        $quize_result = Room::with(['student.exam_result' => function ($q) {
-            $q->where('id', '<>', null)->orderBy('type');
+        $quize_result = Room::with(['student.exam_result' => function ($q) use ($exam_id) {
+            $q->where('exam_id', $exam_id)->orderBy('type');
         }])->where('id', $room_id)->get();
 
         $exam_title = Lesson_teacher_room_term_exam::where('room_id', $room_id)->where('lesson_id', $lesson_id)
@@ -309,11 +310,14 @@ class supervisorscontroller extends Controller
 
         $room = Room::find($room_id);
 
-        $students = $room->with('student.student_lesson_teacher_room_term_exam')->with('student.exam_result')->get();
+        $students = Room::whereKey($room_id)->with([
+            'student.student_lesson_teacher_room_term_exam' => fn ($q) => $q->where('exam_id', $exam_id),
+            'student.exam_result' => fn ($q) => $q->where('exam_id', $exam_id),
+        ])->get();
 
         $exam1 = Lesson_teacher_room_term_exam::find($exam_id);
-        $quize_result = Room::with(['student.exam_result' => function ($q) {
-            $q->where('id', '<>', null)->orderBy('type');
+        $quize_result = Room::with(['student.exam_result' => function ($q) use ($exam_id) {
+            $q->where('exam_id', $exam_id)->orderBy('type');
         }])->where('id', $room_id)->get();
 
         $exam_title = Lesson_teacher_room_term_exam::where('room_id', $room_id)->where('lesson_id', $lesson_id)
@@ -330,7 +334,7 @@ class supervisorscontroller extends Controller
         $year = Year::where('current_year', '1')->first();
         $term = Term_year::where('current_term', '1')->where('year_id', $year->id)->first();
         $exam = Lesson_teacher_room_term_exam::where('term_id', $term->id)->where('room_id', $room_id)
-        ->where('lesson_id', $lesson_id)->where('type', '3')->orwhere('type', '5')->get();
+        ->where('lesson_id', $lesson_id)->whereIn('type', ['3', '5'])->get();
 
         $lesson = Lesson::find($lesson_id);
 
@@ -338,7 +342,8 @@ class supervisorscontroller extends Controller
 
         $students = $room->student;
 
-        $students = Room::with(['student.student_mark' => fn ($q1) => $q1->where('students_marks.year_id', $year->id)])->find($room_id);
+        $students = Room::with(['student.student_mark' => fn ($q1) => $q1
+            ->where('students_marks.year_id', $year->id)->where('students_marks.room_id', $room_id)])->find($room_id);
 
         // $count = Messages_super::whereNull('view')->where('teacher_id', auth()->user()->teacher_id)->get();
         // $count = $count->count();
@@ -360,11 +365,14 @@ class supervisorscontroller extends Controller
         $lesson = Lesson::find($lesson_id);
         $room = Room::find($room_id);
 
-        $students = $room->with('student.student_lesson_teacher_room_term_exam')->with('student.exam_result')->get();
+        $students = Room::whereKey($room_id)->with([
+            'student.student_lesson_teacher_room_term_exam' => fn ($q) => $q->where('exam_id', $exam_id),
+            'student.exam_result' => fn ($q) => $q->where('exam_id', $exam_id),
+        ])->get();
 
         $exam1 = Lesson_teacher_room_term_exam::find($exam_id);
-        $quize_result = Room::with(['student.exam_result' => function ($q) {
-            $q->where('id', '<>', null)->orderBy('type');
+        $quize_result = Room::with(['student.exam_result' => function ($q) use ($exam_id) {
+            $q->where('exam_id', $exam_id)->orderBy('type');
         }])->where('id', $room_id)->get();
 
         $exam_title = Lesson_teacher_room_term_exam::where('room_id', $room_id)->where('lesson_id', $lesson_id)
@@ -383,7 +391,8 @@ class supervisorscontroller extends Controller
         $lesson = Lesson::find($lesson_id);
         $room = Room::find($room_id);
         $students = $room->student;
-        $students = Room::with(['student.student_mark' => fn ($q1) => $q1->where('students_marks.year_id', $year->id)])->find($room_id);
+        $students = Room::with(['student.student_mark' => fn ($q1) => $q1
+            ->where('students_marks.year_id', $year->id)->where('students_marks.room_id', $room_id)])->find($room_id);
         // $students = Room::with(['student' => fn ($q1) =>
         // $q1->where('students.lang', 1)
         // ->with(['student_mark' => fn ($q2) =>
@@ -404,6 +413,9 @@ class supervisorscontroller extends Controller
         }
 
 
+
+        $students->load(['student_mark' => fn ($q) => $q
+            ->where('year_id', $year->id)->where('room_id', $room_id)]);
 
         if (!$students->count() > 0) {
 
@@ -670,7 +682,8 @@ if($lesson->religion==null && $lesson->lang==null) {
 
 
 
-    $students=Room::with(['student.student_mark'=>fn($q1)=>$q1->where('students_marks.year_id',$year->id)])->find($room_id);
+    $students=Room::with(['student.student_mark'=>fn($q1)=>$q1
+        ->where('students_marks.year_id',$year->id)->where('students_marks.room_id',$room_id)])->find($room_id);
 
     if ($lesson->lang=='1') {
         $students=$students->student()->where('students.lang','1')->orderBy('first_name')->get();
@@ -694,6 +707,9 @@ if($lesson->religion==null && $lesson->lang==null) {
     }
 
 
+
+    $students->load(['student_mark'=>fn($q)=>$q
+        ->where('year_id',$year->id)->where('room_id',$room_id)]);
 
     if(! $students->count() > 0 ) {
 

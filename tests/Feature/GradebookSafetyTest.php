@@ -34,6 +34,12 @@ class GradebookSafetyTest extends TestCase
     use \Tests\Concerns\PostTransferCorrectiveChecks;
     use \Tests\Concerns\AcademicWriteObservationChecks;
     use \Tests\Concerns\TeacherMediaUploadChecks;
+    use \Tests\Concerns\StudentGradeVisibilityWebChecks;
+    use \Tests\Concerns\StudentNotificationIndexChecks;
+    use \Tests\Concerns\StudentNotificationOwnershipChecks;
+    use \Tests\Concerns\StudentTimetableResponsiveChecks;
+    use \Tests\Concerns\StudentPortalP2Checks;
+    use \Tests\Concerns\GlobalGradeVisibilityWebChecks;
     private $teacher;
     private $admin;
     private $studentId = 41;
@@ -91,6 +97,8 @@ class GradebookSafetyTest extends TestCase
         $this->teacher = $this->account(1, ['teacher_id'=>166]);
         $this->admin = $this->account(2, ['role_id'=>1,'view_password'=>'test-delete']);
         $this->enroll(41); $this->enroll(42);
+        require_once database_path('migrations/2026_11_26_000001_create_student_grade_visibility_foundation.php');
+        (new \CreateStudentGradeVisibilityFoundation())->up();
     }
 
     protected function tearDown(): void

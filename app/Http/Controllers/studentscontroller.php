@@ -117,7 +117,15 @@ class studentscontroller extends Controller
 
     protected function studentResultsPagesEnabled()
     {
-        return app(\App\Services\StudentResultsVisibility::class)->enabled();
+        // rolestudent has authorized this permanent identity, not a supplied result ID.
+        return app(\App\Services\StudentGradeVisibility::class)
+            ->decide(auth()->user()->student_id, request())->allowsGrades();
+    }
+
+    private function studentResultPublished($result)
+    {
+        return $this->studentResultsPagesEnabled()
+            && app(\App\Services\StudentResultsVisibility::class)->published($result);
     }
 
     protected function studentResultsBlockedResponse($student, $room_id, $school_data, $pageLabel)
@@ -1700,7 +1708,7 @@ class studentscontroller extends Controller
         $content = Lesson_teacher_room_term_exam::findOrFail($exam_id);
         $exam_result = Exam_result::where('exam_id', $exam_id)->where('user_id', $student_id)->first();
         abort_unless($exam_result, 404);
-        if (!app(\App\Services\StudentResultsVisibility::class)->published($exam_result)) return $this->hiddenStudentResults();
+        if (!$this->studentResultPublished($exam_result)) return $this->hiddenStudentResults();
         $lesson_name = Lesson::findOrFail($content->lesson_id)->name;
         $room = Room::findOrFail($content->room_id);
         $room_id = $room->name;
@@ -2187,7 +2195,7 @@ class studentscontroller extends Controller
         $student_id = auth()->user()->student_id;
         $content = Exams2::findOrFail($exam_id);
         $exam_result = app(\App\Services\StudentAssessmentReadService::class)->ownedResult($content, $student_id);
-        if (!app(\App\Services\StudentResultsVisibility::class)->published($exam_result)) return $this->hiddenStudentResults();
+        if (!$this->studentResultPublished($exam_result)) return $this->hiddenStudentResults();
         $school_data = School_data::first();
         if ((int) $content->is_file === 1) {
             $student = Student::findOrFail($student_id);
@@ -2312,7 +2320,7 @@ class studentscontroller extends Controller
                 $content->not_terminate = '0';
             }
 }
-            if (app(\App\Services\StudentResultsVisibility::class)->published($content_result)) {
+            if ($this->studentResultPublished($content_result)) {
                 $content->result = $content_result->result;
             } else if ($this->studentResultsPagesEnabled() && isset($content_result) && $content_result->status == 1 && $content_result->show_result == 0) {
                 $content->result = -1;
@@ -2331,7 +2339,7 @@ class studentscontroller extends Controller
                 ->where('student_id', $student_id)->count();
                  $homeworks = Student_lesson_teacher_room_term_exam::where('exam_id', $content->id)
                 ->where('student_id', $student_id)->get();
-            if (app(\App\Services\StudentResultsVisibility::class)->published($content_result) && $content_result->result !== null) {
+            if ($this->studentResultPublished($content_result) && $content_result->result !== null) {
                 $content->result = $content_result->result;
             } else if ($this->studentResultsPagesEnabled() && isset($content_result) && $content_result->status == 1 && $content_result->show_result == 0) {
                 $content->result = -1;
@@ -3197,6 +3205,9 @@ class studentscontroller extends Controller
         $reportCards = $read(Report_card::class);
         $examResults = $read(Exam_result::class);
         $quizResults = $read(Exam_result2::class);
+        // Same historical rows and original definitions; avoid per-result relation reads.
+        $examResults->load('exam.lesson');
+        $quizResults->load('exam.lesson');
         $submissions = $read(Student_lesson_teacher_room_term_exam::class);
         $examFiles = $read(Exam_file::class);
         $hasLegacyContext = false;
@@ -3304,7 +3315,7 @@ class studentscontroller extends Controller
                 'name' => optional($assessment)->name_exam ?: optional($assessment)->name_quize ?: optional($assessment)->name_quize1 ?: 'تقييم محفوظ',
                 'type' => $assessmentType(optional($assessment)->type, true),
                 'term' => optional($termsById->get($termId))->term ?: 'فصل غير محدد',
-                'result' => app(\App\Services\StudentResultsVisibility::class)->published($result) ? ($readableValue($result->result) ?? 'غير مرصودة') : __('student_assessments.hidden'),
+                'result' => $this->studentResultPublished($result) ? ($readableValue($result->result) ?? 'غير مرصودة') : __('student_assessments.hidden'),
                 'maximum' => null,
             ];
         }
@@ -3316,7 +3327,7 @@ class studentscontroller extends Controller
                 'name' => optional($assessment)->name ?: 'تقييم محفوظ',
                 'type' => $assessmentType(optional($assessment)->type, false),
                 'term' => optional($termsById->get($termId))->term ?: 'فصل غير محدد',
-                'result' => app(\App\Services\StudentResultsVisibility::class)->published($result) ? ($readableValue($result->result) ?? 'غير مرصودة') : __('student_assessments.hidden'),
+                'result' => $this->studentResultPublished($result) ? ($readableValue($result->result) ?? 'غير مرصودة') : __('student_assessments.hidden'),
                 'maximum' => $readableValue(optional($assessment)->mark),
             ];
         }
@@ -4104,8 +4115,8 @@ $old_token = Studentfcmtoken::where('s_fk',auth()->user()->student_id)->where('s
 //اظهار اشعار كمقروء
  public function read_notification($id)
     {
-      $notification=Notification::find($id);
-       $notification->created_at=$notification->created_at;
+      abort_unless(filter_var($id, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) !== false, 404);
+      $notification=Notification::where('student_id', auth()->user()->student_id)->findOrFail($id);
       $notification->view=1;
 
       $notification->save();

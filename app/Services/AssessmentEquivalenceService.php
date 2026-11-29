@@ -57,14 +57,15 @@ class AssessmentEquivalenceService
         }, 3);
     }
 
-    public function context(Exams2 $exam)
+    public function context(Exams2 $exam, AssessmentContextReadSnapshot $read = null)
     {
-        $room = Room::find($exam->room_id);
-        $term = Term_year::find($exam->term_id);
+        $room = $read ? $read->room($exam->room_id) : Room::find($exam->room_id);
+        $term = $read ? $read->term($exam->term_id) : Term_year::find($exam->term_id);
         $maximum = GradebookReadService::number($exam->mark);
         if (!$room || !$term || (int) $room->year_id !== (int) $term->year_id
             || (int) $room->class_id !== (int) $exam->class_id
-            || !Lesson::whereKey($exam->lesson_id)->where('class_id', $exam->class_id)->exists()
+            || !($read ? $read->hasLesson($exam->lesson_id, $exam->class_id)
+                : Lesson::whereKey($exam->lesson_id)->where('class_id', $exam->class_id)->exists())
             || !in_array((int) $exam->type, [1, 2], true)
             || strpos((string) $exam->name, 'Dynamic_Section_') === 0
             || $maximum === null || $maximum <= 0 || $maximum > 99999999999.9999

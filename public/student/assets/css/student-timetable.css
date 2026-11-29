@@ -1,0 +1,131 @@
+.sp-schedule-page .sp-timetable-title {
+  margin: 0 0 20px;
+  font-size: 1.5rem;
+  line-height: 1.5;
+  text-align: center;
+}
+.sp-schedule-page .sp-timetable-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+.sp-schedule-page .sp-timetable-legend > span {
+  max-width: 100%;
+  padding: 7px 12px;
+  border-radius: 8px;
+  color: #fff;
+  font-size: .85rem;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.sp-schedule-page .sp-timetable-container {
+  width: 100%;
+  min-width: 0;
+}
+.sp-schedule-page .sp-timetable {
+  width: 100%;
+  min-width: 0;
+  table-layout: fixed;
+  border-collapse: collapse;
+  direction: rtl;
+}
+.sp-schedule-page .sp-timetable th,
+.sp-schedule-page .sp-timetable td {
+  min-width: 0;
+  padding: 8px 5px;
+  border: 1px solid var(--sp-line, #c1c3d1);
+  text-align: center;
+  vertical-align: middle;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: .9rem;
+  line-height: 1.6;
+}
+.sp-schedule-page .sp-timetable th {
+  background: #173d64;
+  color: #fff;
+  font-weight: 700;
+}
+.sp-schedule-page .sp-timetable thead th:first-child {
+  width: 11%;
+}
+.sp-schedule-page .sp-timetable td { background: #fff; }
+.sp-schedule-page .sp-timetable-time {
+  display: block;
+  font-size: .78rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.7;
+}
+.sp-schedule-page .sp-timetable-period { display: none; }
+.sp-schedule-page .sp-timetable .sp-timetable-lesson {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 68px;
+  padding: 8px 6px;
+  margin: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+  border-radius: 8px;
+}
+.sp-schedule-page .sp-timetable-lesson > span { min-width: 0; }
+.sp-schedule-page .sp-timetable-subject { font-size: .9rem; font-weight: 700; }
+.sp-schedule-page .sp-timetable-teacher { font-size: .8rem; }
+.sp-schedule-page .sp-timetable-lesson.btn-primary2 { background: #e8edf3; color: #173d64; }
+.sp-schedule-page .sp-timetable-lesson[href]:focus-visible { outline: 3px solid #173d64; outline-offset: 2px; }
+
+/* One semantic dataset: reflow each day, rather than clipping a wide table. */
+@media (max-width: 1199px) {
+  .sp-schedule-page .sp-timetable { display: block; }
+  .sp-schedule-page .sp-timetable thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    border: 0;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .sp-schedule-page .sp-timetable tbody {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+    width: 100%;
+  }
+  .sp-schedule-page .sp-timetable tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+    border: 1px solid var(--sp-line, #c1c3d1);
+    border-radius: 12px;
+  }
+  .sp-schedule-page .sp-timetable .sp-timetable-day {
+    display: block;
+    border: 0;
+    border-radius: 11px 11px 0 0;
+    padding: 10px;
+  }
+  .sp-schedule-page .sp-timetable td {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    align-items: center;
+    gap: 10px;
+    border: 0;
+    border-top: 1px solid var(--sp-line, #c1c3d1);
+    padding: 10px;
+  }
+  .sp-schedule-page .sp-timetable td:last-child { border-radius: 0 0 11px 11px; }
+  .sp-schedule-page .sp-timetable-period { display: block; min-width: 0; font-weight: 700; }
+  .sp-schedule-page .sp-timetable-lesson { min-height: 52px; }
+}
+@media (max-width: 359px) {
+  .sp-schedule-page .sp-timetable td { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .sp-schedule-page .sp-timetable-period { text-align: start; }
+}

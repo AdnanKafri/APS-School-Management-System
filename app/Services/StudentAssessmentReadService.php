@@ -34,39 +34,52 @@ class StudentAssessmentReadService
         $mapped = \Illuminate\Support\Facades\Schema::hasTable('assessment_equivalence_members')
             ? DB::table('assessment_equivalence_members')->whereIn('exam_id', $definitions->pluck('id'))->pluck('exam_id')->flip()
             : collect();
+        $contextRead = null;
+        if ($mapped->isNotEmpty()) {
+            // Preload all verified peers, not only the receiving section's definitions.
+            $peers = Exams2::whereIn('id', function ($query) use ($mapped) {
+                $query->select('exam_id')->from('assessment_equivalence_members')->whereIn('identity', function ($query) use ($mapped) {
+                    $query->select('identity')->from('assessment_equivalence_members')->whereIn('exam_id', $mapped->keys());
+                });
+            })->get();
+            $contextRead = new AssessmentContextReadSnapshot($peers);
+        }
+        $pending = $rows->flatten(1)->filter(function ($row) { return (string) $row->status !== '1'; });
+        $visitRead = $pending->isEmpty() ? null : new AcademicVisitReadContext($pending);
         $visibility = app(StudentResultsVisibility::class);
-        return $definitions->map(function ($exam) use ($student, $rows, $creatorTypes, $visibility, $mapped) {
+        $gradesVisible = app(StudentGradeVisibility::class)->decide($student->id, request())->allowsGrades();
+        return $definitions->map(function ($exam) use ($student, $rows, $creatorTypes, $visibility, $gradesVisible, $mapped, $contextRead, $visitRead) {
             $records = $rows->get($exam->id, collect());
             $traditional = (int) $exam->is_file === 1 && (int) ($creatorTypes[$exam->user_id] ?? -1) === 2;
             // Automated/legacy participation remains explicitly assigned, never inferred.
             if (!$traditional && $records->isEmpty()) return null;
-            $state = $visibility->enabled() ? 'unentered' : 'hidden';
+            $state = $gradesVisible ? 'unentered' : 'hidden';
             $value = null;$resultExamId = null;
             if ($records->count() > 1) $state = 'unavailable';
             elseif ($records->count() === 1) {
                 $record = $records->first();
                 try { AssessmentResultSafety::assertResultContext($record, $exam); }
                 catch (\Illuminate\Validation\ValidationException $e) { return $this->card($exam, 'unavailable'); }
-                if ($visibility->published($record)) {
+                if ($gradesVisible && $visibility->published($record)) {
                     $value = GradebookReadService::number($record->result);
                     if ($value !== null) {$state = 'earned';$resultExamId = $exam->id;}
                 } elseif ((string) $record->status === '1') $state = 'hidden';
             }
-            $continuity = $mapped->has($exam->id) ? app(AssessmentContinuityService::class)->resolve($exam, [$student->id]) : [];
+            $continuity = $mapped->has($exam->id) ? app(AssessmentContinuityService::class)->resolve($exam, [$student->id], $contextRead) : [];
             $resolved = $continuity[$student->id] ?? null;
             if (($resolved['state'] ?? null) === 'conflict') return $this->card($exam, 'unavailable');
             if (($resolved['state'] ?? null) === 'carried') {
                 $original = Exam_result2::find($resolved['result_id']);
                 $value = null;$state = 'hidden';$resultExamId = null;
-                if ($visibility->published($original)) {
+                if ($gradesVisible && $visibility->published($original)) {
                     $value = $resolved['value'];$state = 'earned';$resultExamId = $resolved['exam_id'];
                 }
             }
-            return $this->card($exam, $state, $value, $resultExamId, $records->first());
+            return $this->card($exam, $state, $value, $resultExamId, $records->first(), $visitRead);
         })->filter()->values();
     }
 
-    private function card($exam, $state, $value = null, $resultExamId = null, $record = null)
+    private function card($exam, $state, $value = null, $resultExamId = null, $record = null, $visitRead = null)
     {
         return (object) [
             'id'=>$exam->id, 'name'=>$exam->name, 'lesson'=>(object) ['name'=>optional($exam->lesson)->name],
@@ -74,7 +87,7 @@ class StudentAssessmentReadService
             'end_date'=>$exam->end_date, 'required'=>$exam->required, 'file'=>$exam->file,
             'result_state'=>$state, 'result_value'=>$value, 'result_exam_id'=>$resultExamId,
             'can_participate'=>$record && (string) $record->status !== '1'
-                && !in_array(app(AcademicVisitRecords::class)->resultState($record),['carried','conflict'],true),
+                && !in_array(($visitRead ?: app(AcademicVisitRecords::class))->resultState($record),['carried','conflict'],true),
         ];
     }
 

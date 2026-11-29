@@ -118,6 +118,8 @@
 </head>
 @php
     $room_id = $room_id ?? null;
+    $studentGradesVisible = app(\App\Services\StudentGradeVisibility::class)
+        ->decide(auth()->user()->student_id, request())->allowsGrades();
     $year = DB::table('years')->where('current_year', '1')->first();
 
     $messages_count = $year
@@ -146,7 +148,7 @@
         : 0;
     $notification = DB::table('notifications')
         ->where('student_id', $student->id)
-        ->when(!app(\App\Services\StudentResultsVisibility::class)->enabled(), function ($query) {
+        ->when(!$studentGradesVisible, function ($query) {
             $query->where(function ($type) { $type->whereNull('type')->orWhereNotIn('type', [3, 7, 9]); });
         })
         ->take(100)
@@ -253,6 +255,8 @@
                     </a>
                 </li>
 
+                {{-- Temporarily hidden navigation only; direct routes and permissions are unchanged. --}}
+                @if (false)
                 <li class="student-nav-label">الموارد والخدمات</li>
                 @if ($class)
                     <li class="sp-sidebar-entry {{ request()->routeIs('student.book') ? 'is-active' : '' }}">
@@ -301,6 +305,7 @@
                     </li>
                 @endif
 
+                @endif
                 <li class="sp-sidebar-logout">
                     <form action="{{ route('logout') }}" method="POST">
                         @csrf
@@ -388,6 +393,8 @@
                 
   
            
+                {{-- Legacy copies of the same temporarily hidden resource links. --}}
+                @if (false)
                 @if ($class)
                 <li class="nav-item">
                     <a class="nav-link" href="{{ route('student.book', $class->id) }}">
@@ -412,6 +419,7 @@
             </a>
           </li>
 
+                @endif
             </ul>
             <div class="student-sidebar-logout d-lg-none">
                 <form action="{{ route('logout') }}" method="POST">
@@ -1385,7 +1393,7 @@
 
 
         messaging.onMessage(function(payload) {
-            if (!@json(app(\App\Services\StudentResultsVisibility::class)->enabled())
+            if (!@json($studentGradesVisible)
                 && payload.data && ['3', '7', '9'].indexOf(String(payload.data['gcm.notification.type'])) !== -1) return;
             student_id52 = $('#student_id52').val();
             console.log('-0-0-0-0-0-0');
@@ -1449,7 +1457,7 @@
                   <div class="dropdown-divider"></div>`);
 
             }
-            if (@json(app(\App\Services\StudentResultsVisibility::class)->enabled()) && payload.data['gcm.notification.type'] == 3) {
+            if (@json($studentGradesVisible) && payload.data['gcm.notification.type'] == 3) {
                 $('.notification').prepend(`
                  <a class="dropdown-item preview-item noti_href noti_href_append"  style="justify-content: space-between !important;margin-top: 6px;
                  margin-bottom: 6px;background: #f3f3f3;" data-id="${payload.data['gcm.notification.id']}"   href="{{ url('SMARMANger/dashboard/student/student_rewads') }}/${student_id52}">

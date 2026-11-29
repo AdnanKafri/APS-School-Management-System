@@ -812,6 +812,9 @@ body.student-portal-body .content-wrapper > .container-fluid {
   gap: 12px;
 }
 
+.sp-quick-grid--study { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.sp-quick-grid--study .sp-quick-link > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+
 .sp-quick-link {
   display: flex;
   min-height: 94px;
@@ -1284,12 +1287,10 @@ body.student-portal-body .sp-content-page .timeline__event,
 body.student-portal-body .sp-content-page .table-fill { max-width: 100%; filter: none; }
 body.student-portal-body .sp-content-page .modal-content { max-height: calc(100vh - 32px); overflow-y: auto; }
 
-body.student-portal-body .sp-schedule-page .content-wrapper { overflow-x: hidden; }
 body.student-portal-body .sp-schedule-page .content-wrapper > .container { max-width: 100%; }
 body.student-portal-body .sp-schedule-page .table-responsive,
 body.student-portal-body .sp-schedule-page #dvContainer { max-width: 100%; }
 body.student-portal-body .sp-schedule-page .table-responsive { border: 1px solid var(--sp-line); background: #fff; box-shadow: var(--sp-shadow); }
-body.student-portal-body .sp-schedule-page .table-fill { min-width: 860px; margin: 0 auto !important; border-radius: 0; filter: none !important; }
 
 .sp-btn {
   display: inline-flex;

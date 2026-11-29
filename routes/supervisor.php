@@ -58,6 +58,7 @@ Route::group(['prefix' => 'SMARMANger', 'middleware' => ['rolesupervisor']], fun
 
 
 // المشرفين التربويين واجهات الحساب
+Route::group(['middleware' => ['rolesupervisor', \App\Http\Middleware\AuthorizeSupervisorAcademicContext::class]], function () {
 Route::get('dashboard/edu_supervisor/classes/{supervisor_id}', 'supervisorscontroller@classes')->name('dashboard.edu_supervisor.classes');
 Route::get('dashboard/edu_supervisor/subjects/{room_id}', 'supervisorscontroller@supervisor_subjects')->name('dashboard.edu_supervisor.subjects');
 Route::get('dashboard/edu_supervisor/subjects/lectures/{lesson_id}/{room_id}', 'supervisorscontroller@supervisor_subjects_lectures')->name('dashboard.edu_supervisor.subjects.lectures');
@@ -75,3 +76,4 @@ Route::get('dashboard/edu_supervisor/exam/marks/{room_id}/{lesson_id}/{exam_id}'
 Route::get('dashboard/edu_supervisor/lesson/exams/{room_id}/{lesson_id}', 'supervisorscontroller@Lesson_exams')->name('edu_supervisor.lesson.exams');
 
 Route::get('dashboard/edu_supervisor/lesson/total/marks/{room_id}/{lesson_id}', 'supervisorscontroller@lesson_total_marks')->name('edu_supervisor.lesson.total.marks');
+});

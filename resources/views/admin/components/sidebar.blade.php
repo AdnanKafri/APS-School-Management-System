@@ -32,6 +32,11 @@
 
         <div class="v2-menu-title">الإدارة الأكاديمية</div>
         <div class="v2-menu-group">
+            @if(auth()->check() && (string) auth()->user()->type === '2')
+                <a href="{{ route('admin.student_grade_restrictions.index') }}" class="v2-menu-link {{ request()->routeIs('admin.student_grade_restrictions.*') ? 'active' : '' }}">
+                    <i class="fas fa-user-shield"></i><span>{{ __('student_grade_visibility.title', [], 'ar') }}</span>
+                </a>
+            @endif
             @can('student_affairs_section')
                 <a href="{{ route('students') }}" class="v2-menu-link {{ request()->routeIs('students*','student_*') ? 'active' : '' }}">
                     <i class="fas fa-user-graduate"></i>

@@ -11,7 +11,7 @@ use Illuminate\Validation\ValidationException;
 /** Read-only projection. Callers must authorize the receiving room and student. */
 class AssessmentContinuityService
 {
-    public function resolve(Exams2 $target, $studentIds)
+    public function resolve(Exams2 $target, $studentIds, AssessmentContextReadSnapshot $read = null)
     {
         $answer = [];
         $member = Schema::hasTable('assessment_equivalence_members')
@@ -27,7 +27,7 @@ class AssessmentContinuityService
         foreach ($members as $mapped) {
             if (!$definitions->has($mapped->exam_id)) { $valid = false; continue; }
             try {
-                $context = app(AssessmentEquivalenceService::class)->context($definitions[$mapped->exam_id]);
+                $context = app(AssessmentEquivalenceService::class)->context($definitions[$mapped->exam_id], $read);
                 foreach ($context as $key => $value) {
                     if ((float) $mapped->$key !== (float) $value) $valid = false;
                 }

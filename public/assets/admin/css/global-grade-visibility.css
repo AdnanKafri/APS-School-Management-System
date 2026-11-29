@@ -1,0 +1,30 @@
+.ggv { min-width: 0; padding: 1rem; margin-bottom: 1rem; direction: rtl; text-align: right; }
+.ggv [hidden] { display: none !important; }
+.ggv-heading, .ggv-links { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .8rem; }
+.ggv-heading > div { flex: 1 1 20rem; min-width: 0; }
+.ggv h2 { font-size: 1.05rem; line-height: 1.7; margin: 0 0 .25rem; }
+.ggv-heading p { margin: 0; font-size: .82rem; color: #625c70; line-height: 1.8; }
+.ggv .btn { min-height: 44px; white-space: normal; overflow-wrap: anywhere; }
+.ggv button[role="switch"][aria-checked="true"] { background: #eaf6ef; border-color: #236544; color: #236544; }
+.ggv button:disabled { opacity: .65; cursor: not-allowed; }
+.ggv-states { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .8rem; margin: 1rem 0; }
+.ggv-states > div { padding: .65rem; background: #f6f7fa; border-radius: 8px; min-width: 0; }
+.ggv dt { font-size: .78rem; font-weight: 400; color: #625c70; margin-bottom: .3rem; }
+.ggv dd { margin: 0; overflow-wrap: anywhere; font-size: .88rem; font-weight: 600; line-height: 1.7; }
+.ggv time { font-size: .78rem; font-weight: 400; }
+.ggv-notice { border: 1px solid #e6d7af; background: #fffaf0; color: #745817; border-radius: 8px; padding: .65rem; font-size: .83rem; line-height: 1.8; }
+.ggv-links { font-size: .83rem; }
+.ggv a:focus-visible, .ggv button:focus-visible { outline: 2px solid var(--v2-primary); outline-offset: 3px; }
+#ggv-feedback { padding: .6rem; margin-top: .5rem; line-height: 1.8; }
+#ggv-modal .modal-content { border-radius: 14px; direction: rtl; text-align: right; }
+#ggv-modal .modal-header, #ggv-modal .modal-body, #ggv-modal .modal-footer { padding: 1rem; }
+#ggv-modal .modal-title { font-size: 1rem; line-height: 1.8; }
+#ggv-modal .modal-body { line-height: 1.9; overflow-wrap: anywhere; }
+#ggv-modal .modal-footer { gap: .5rem; flex-wrap: wrap; }
+.ggv-history .sgv-table th:first-child { width: auto; }
+@media (max-width: 575px) {
+    .ggv-states { grid-template-columns: minmax(0, 1fr); gap: .5rem; }
+    .ggv-heading > button { width: 100%; }
+    .ggv { padding: .8rem; }
+    #ggv-modal .modal-footer .btn { flex: 1 1 auto; }
+}

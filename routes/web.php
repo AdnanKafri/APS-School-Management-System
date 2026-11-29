@@ -21,7 +21,9 @@ use Mcamara\LaravelLocalization\Facades\LaravelLocalization;
 |
 */
 //هاد السطر لتعريف متحول قيمة paginte
-define('paginate_num', '10');
+if (!defined('paginate_num')) {
+    define('paginate_num', '10');
+}
 
 
 Route::get("xxx", function(){

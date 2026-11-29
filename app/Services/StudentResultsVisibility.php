@@ -7,8 +7,7 @@ class StudentResultsVisibility
 {
     public function enabled()
     {
-        $value = config('student_results.student_pages_enabled', false);
-        return is_string($value) ? filter_var($value, FILTER_VALIDATE_BOOLEAN) : (bool) $value;
+        return app(GlobalGradeVisibility::class)->decide()->allowsGrades();
     }
 
     public function published($result)

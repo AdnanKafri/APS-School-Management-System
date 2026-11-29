@@ -24,23 +24,28 @@
                 </div>
             </section>
 
-            <nav class="sp-quick-grid" aria-label="روابط الطالب السريعة">
+            <nav class="sp-quick-grid sp-quick-grid--study" aria-label="روابط الطالب السريعة">
                 <a class="sp-quick-link" href="{{ route('student_exam') }}">
-                    <span class="sp-quick-link__icon"><i class="mdi mdi-clipboard-text-outline"></i></span>
+                    <span class="sp-quick-link__icon"><i class="mdi mdi-clipboard-text-outline" aria-hidden="true"></i></span>
                     <span><strong>الامتحانات والتقييمات</strong><small>الامتحانات والمذاكرات المتاحة</small></span>
                 </a>
+                {{-- Presentation-only: retain the existing results/files routes and card markup. --}}
+                @if (false)
                 <a class="sp-quick-link" href="{{ route('dashboard.student.results', $student->id) }}">
                     <span class="sp-quick-link__icon sp-icon-box--blue"><i class="mdi mdi-chart-box-outline"></i></span>
                     <span><strong>النتائج والعلامات</strong><small>راجع نتائجك الأكاديمية</small></span>
                 </a>
+                @endif
                 <a class="sp-quick-link" href="{{ route('dashboard.student.academic_record') }}">
-                    <span class="sp-quick-link__icon sp-icon-box--gold"><i class="mdi mdi-history"></i></span>
+                    <span class="sp-quick-link__icon sp-icon-box--gold"><i class="mdi mdi-history" aria-hidden="true"></i></span>
                     <span><strong>السجل الأكاديمي</strong><small>سنواتك ونتائجك السابقة</small></span>
                 </a>
+                @if (false)
                 <a class="sp-quick-link" href="{{ route('student_electronic_sections') }}">
                     <span class="sp-quick-link__icon"><i class="mdi mdi-folder-multiple-outline"></i></span>
                     <span><strong>الملفات الإلكترونية</strong><small>المصادر والملفات الدراسية</small></span>
                 </a>
+                @endif
             </nav>
 
             <section class="sp-section" id="student-subjects">
