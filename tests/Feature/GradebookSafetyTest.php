@@ -38,6 +38,7 @@ class GradebookSafetyTest extends TestCase
     use \Tests\Concerns\StudentNotificationIndexChecks;
     use \Tests\Concerns\StudentNotificationOwnershipChecks;
     use \Tests\Concerns\StudentTimetableResponsiveChecks;
+    use \Tests\Concerns\SchoolAuthenticationCompatibilityChecks;
     use \Tests\Concerns\StudentPortalP2Checks;
     use \Tests\Concerns\GlobalGradeVisibilityWebChecks;
     private $teacher;

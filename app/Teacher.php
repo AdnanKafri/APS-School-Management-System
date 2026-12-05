@@ -10,6 +10,18 @@ class Teacher extends Model
     protected $table='teachers';
     protected $fillable=['id','first_name','last_name','date_birth','age','email','address','contract','vcation_days','lesson_name','phone','image','salary'];
 
+    protected static function boot()
+    {
+        parent::boot();
+        static::updating(function ($teacher) {
+            if (config('school_auth.enabled', false) === true && $teacher->isDirty('active')) {
+                foreach (\App\User::where('teacher_id',$teacher->id)->pluck('id') as $id) {
+                    app(\App\Services\SchoolRememberDevices::class)->revokeAll($id);
+                }
+            }
+        });
+    }
+
     public function exam(){
   
         return $this->hasMany(Exam::class,'teacher_id','id');

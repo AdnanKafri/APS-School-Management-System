@@ -56,12 +56,15 @@
 
                         @if ($errors->any())
                             <div class="login-modern-alert login-modern-alert--error">
-                                {{ $errors->has('session') ? $errors->first('session') : $copy['validation'] }}
+                                {{ $errors->has('session') ? $errors->first('session') : (config('school_auth.enabled', false) === true ? $errors->first() : $copy['validation']) }}
                             </div>
                         @endif
 
                         <form action="{{ route('login1') }}" method="post" class="login-modern-form" novalidate>
                             @csrf
+                            @if(config('school_auth.enabled', false) === true)
+                                <input type="hidden" name="login_locale" value="{{ $locale }}">
+                            @endif
 
                             <div class="login-modern-field">
                                 <label for="login_email">{{ $copy['email'] }}</label>
@@ -114,10 +117,28 @@
                                 @enderror
                             </div>
 
+                            @if(config('school_auth.enabled', false) === true)
+                                <div class="school-login-remember">
+                                    <label for="school_login_remember">
+                                        <input id="school_login_remember" type="checkbox" name="remember" value="1">
+                                        <span class="school-login-remember__box" aria-hidden="true"></span>
+                                        <span>{{ __('auth.remember_label') }}</span>
+                                    </label>
+                                </div>
+                            @endif
                             <button type="submit" class="pbmit-btn login-modern-submit">
                                 <span>{{ $copy['submit'] }}</span>
                             </button>
                         </form>
+                        @if(config('school_auth.enabled', false) === true)
+                            <aside class="school-login-support" aria-labelledby="school_login_support_title">
+                                <p id="school_login_support_title">{{ __('auth.support_title') }}</p>
+                                <a href="https://wa.me/963940501503" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">
+                                    <i class="fa fa-whatsapp" aria-hidden="true"></i>
+                                    <span>{{ __('auth.support_link') }}</span>
+                                </a>
+                            </aside>
+                        @endif
                     </div>
                 </div>
             </div>
@@ -125,7 +146,30 @@
     </main>
 @endsection
 
+@if(config('school_auth.enabled', false) === true)
+@push('styles')
+<link rel="stylesheet" href="{{ asset('assets/website/css/school-login-policy.css') }}?v=2">
+@endpush
+@endif
+
 @push('scripts')
+@if(config('school_auth.enabled', false) === true)
+<script>
+    document.addEventListener('submit', function (event) {
+        var form = event.target.closest('.login-modern-form');
+        if (!form) return;
+        if (form.dataset.submitting === 'true') { event.preventDefault(); return; }
+        form.dataset.submitting = 'true';
+        form.querySelector('button[type="submit"]').disabled = true;
+    });
+    window.addEventListener('pageshow', function () {
+        document.querySelectorAll('.login-modern-form').forEach(function (form) {
+            delete form.dataset.submitting;
+            form.querySelector('button[type="submit"]').disabled = false;
+        });
+    });
+</script>
+@endif
 <script>
     document.addEventListener('click', function (event) {
         var toggle = event.target.closest('[data-password-toggle]');

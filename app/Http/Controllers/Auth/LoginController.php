@@ -20,7 +20,13 @@ class LoginController extends Controller
     |
     */
 
-    use AuthenticatesUsers { logout as protected frameworkLogout; }
+    use AuthenticatesUsers { logout as protected frameworkLogout; login as protected frameworkLogin; }
+
+    public function login(\Illuminate\Http\Request $request)
+    {
+        if (config('school_auth.enabled', false) === true) return app(\App\Http\Controllers\SchoolLoginController::class)->login($request);
+        return $this->frameworkLogin($request);
+    }
 
     public function showLoginForm(\Illuminate\Http\Request $request)
     {
@@ -60,6 +66,10 @@ class LoginController extends Controller
         // Preserve explicit student logout cleanup, never run it on a login GET.
         if (Auth::check() && (string) Auth::user()->type === '0') {
             Studentfcmtoken::where('s_fk', Auth::user()->student_id)->delete();
+        }
+        if (config('school_auth.enabled', false) === true) {
+            app(\App\Services\SchoolSessionPolicy::class)->logout($request);
+            return $request->wantsJson() ? response()->json([],204) : redirect('/');
         }
         return $this->frameworkLogout($request);
     }

@@ -13,6 +13,12 @@ class User extends Authenticatable
     protected static function boot()
     {
         parent::boot();
+        static::updating(function ($user) {
+            if (config('school_auth.enabled', false) === true
+                && $user->isDirty(['password','email','type','role_id','student_id','teacher_id','remember_token','complaint_officer_active'])) {
+                app(\App\Services\SchoolRememberDevices::class)->revokeAll($user->id);
+            }
+        });
         static::saving(function ($user) {
             if ((string) $user->getOriginal('type') === \App\Services\ComplaintAccess::OFFICER_TYPE
                 && (string) $user->type !== \App\Services\ComplaintAccess::OFFICER_TYPE) {

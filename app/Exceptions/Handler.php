@@ -79,6 +79,15 @@ class Handler extends ExceptionHandler
                 return redirect()->route('complaint-portal.login')->withErrors(['session' => __('complaint_portal.session_expired')]);
             }
             $navigation = app(\App\Services\SchoolLoginNavigation::class);
+            if (config('school_auth.enabled', false) === true && $request->is('login1','login','ar/login','en/login')) {
+                $locale=$request->input('login_locale');
+                if (!in_array($locale,['ar','en'],true)) $locale=$navigation->locale($request);
+                $message=__('auth.form_expired',[],$locale);
+                if ($request->expectsJson()) return response()->json(['message'=>$message],419);
+                $email=$request->input('email');
+                return redirect()->to(url($locale.'/adh-login'))->withInput(is_string($email) ? ['email'=>mb_substr($email,0,255)] : [])
+                    ->withErrors(['session'=>$message]);
+            }
             $message = __('auth.session_expired', [], $navigation->locale($request));
             if ($request->expectsJson()) return response()->json(['message' => $message], 419);
             return redirect()->to($navigation->loginUrl($request))->withErrors(['session' => $message]);

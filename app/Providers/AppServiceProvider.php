@@ -28,6 +28,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot()
     {
+        if (config('school_auth.enabled', false) === true) {
+            config(['session.lifetime' => app(\App\Services\SchoolSessionPolicy::class)->retention()]);
+        }
         Teacher_room_lesson::observe(TeacherRoomLessonObserver::class);
         \App\Term_year::observe(\App\Observers\TimetableTermObserver::class);
 

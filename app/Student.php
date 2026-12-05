@@ -19,6 +19,18 @@ class Student extends Authenticatable
     'phone','image','email','password','place','religion','transparent','lang','public_record_number'];
     protected $guard='student';
 
+    protected static function boot()
+    {
+        parent::boot();
+        static::updating(function ($student) {
+            if (config('school_auth.enabled', false) === true && $student->isDirty('lifecycle_status')) {
+                foreach (\App\User::where('student_id',$student->id)->pluck('id') as $id) {
+                    app(\App\Services\SchoolRememberDevices::class)->revokeAll($id);
+                }
+            }
+        });
+    }
+
     protected $casts = [
         'archived_at' => 'datetime',
     ];

@@ -36,6 +36,7 @@ class ComplaintOfficerLoginController extends Controller
                 ? redirect()->route('complaint-portal.index')
                 : $this->accessDenied();
         }
+        if (config('school_auth.enabled', false) === true) $request->request->remove('remember');
         return $this->traitLogin($request);
     }
 
@@ -48,6 +49,10 @@ class ComplaintOfficerLoginController extends Controller
 
     public function switchAccount(Request $request)
     {
+        if (config('school_auth.enabled', false) === true) {
+            app(\App\Services\SchoolSessionPolicy::class)->logout($request);
+            return redirect()->route('complaint-portal.login')->with('status', __('complaint_portal.account_switched'));
+        }
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
@@ -85,6 +90,7 @@ class ComplaintOfficerLoginController extends Controller
 
     protected function authenticated(Request $request, $user)
     {
+        if (config('school_auth.enabled', false) === true) app(\App\Services\SchoolSessionPolicy::class)->begin($request,$user);
         $request->session()->put('complaint_auth_version', (int) $user->complaint_auth_version);
         if (!ComplaintAccess::allows($user, 'view_complaints')) {
             return $this->accessDenied();
@@ -94,6 +100,10 @@ class ComplaintOfficerLoginController extends Controller
 
     public function logout(Request $request)
     {
+        if (config('school_auth.enabled', false) === true) {
+            app(\App\Services\SchoolSessionPolicy::class)->logout($request);
+            return redirect()->route('complaint-portal.login');
+        }
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();

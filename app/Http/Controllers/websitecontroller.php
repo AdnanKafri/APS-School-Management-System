@@ -170,6 +170,9 @@ class websitecontroller extends Controller
 
 
     public function login1(Request $request){
+    if (config('school_auth.enabled', false) === true) {
+        return app(SchoolLoginController::class)->login($request);
+    }
     $request->validate([
         'email' => 'required',
         'password' => 'required',
@@ -399,6 +402,10 @@ protected function websiteLoginRedirectPath($user)
   }
 
   public function login(){
+    if (config('school_auth.enabled', false) === true) {
+        if (auth()->check()) return redirect()->to(app(\App\Services\SchoolLoginNavigation::class)->home(auth()->user()) ?: '/SMARMANger');
+        return response()->view('website.login')->header('Cache-Control','private, no-store');
+    }
     return view('website.login') ;
   }
 

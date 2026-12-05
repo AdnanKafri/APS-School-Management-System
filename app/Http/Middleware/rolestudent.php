@@ -26,7 +26,12 @@ class rolestudent
             $ownsRequestedStudent = ($routeStudentId === null || (int) $routeStudentId === (int) $studentId)
                 && ($inputStudentId === null || (int) $inputStudentId === (int) $studentId);
 
-            if ($studentId && $ownsRequestedStudent && Student::operational()->whereKey($studentId)->exists()) {
+            if ($studentId && Student::operational()->whereKey($studentId)->exists()) {
+                if (!$ownsRequestedStudent && config('school_auth.enabled', false) === true) abort(403);
+                if (!$ownsRequestedStudent) {
+                    Auth::logout();
+                    return redirect('/SMARMANger')->with('error', __('student_lifecycle.errors.account_archived'));
+                }
                 return $next($request);
             }
 

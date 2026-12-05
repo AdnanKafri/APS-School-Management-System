@@ -25,10 +25,14 @@ class ConfigurationBootstrapTest extends TestCase
 
         $path = storage_path('framework/cache/config-bootstrap-fixture.php');
         $old = getenv('APP_CONFIG_CACHE');
+        $oldEnv = $_ENV['APP_CONFIG_CACHE'] ?? null;
+        $oldServer = $_SERVER['APP_CONFIG_CACHE'] ?? null;
         // Laravel 7 recognizes slash-rooted paths, but not Windows drive prefixes.
         $cachePath = str_replace('\\','/',$path);
         if (DIRECTORY_SEPARATOR === '\\') $cachePath = substr($cachePath,2);
         putenv('APP_CONFIG_CACHE='.$cachePath);
+        $_ENV['APP_CONFIG_CACHE']=$cachePath;
+        $_SERVER['APP_CONFIG_CACHE']=$cachePath;
         try {
             $before = config('student_results');
             $this->assertSame(0,Artisan::call('config:cache'));
@@ -49,6 +53,8 @@ class ConfigurationBootstrapTest extends TestCase
         } finally {
             if (is_file($path)) unlink($path);
             if ($old === false) putenv('APP_CONFIG_CACHE'); else putenv('APP_CONFIG_CACHE='.$old);
+            if ($oldEnv === null) unset($_ENV['APP_CONFIG_CACHE']); else $_ENV['APP_CONFIG_CACHE']=$oldEnv;
+            if ($oldServer === null) unset($_SERVER['APP_CONFIG_CACHE']); else $_SERVER['APP_CONFIG_CACHE']=$oldServer;
         }
     }
 }

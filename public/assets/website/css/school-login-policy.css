@@ -1,0 +1,113 @@
+.login-modern-form .school-login-remember { text-align: start; }
+
+.school-login-remember label {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    max-width: 100%;
+    padding-inline-end: 8px;
+    color: #392b57;
+    line-height: 1.5;
+    cursor: pointer;
+}
+
+/* Keep the native input for interaction; shared input states strip its native appearance. */
+.school-login-remember input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: inherit;
+}
+
+.school-login-remember__box {
+    display: grid;
+    place-items: center;
+    flex: 0 0 22px;
+    width: 22px;
+    height: 22px;
+    border: 2px solid #78679b;
+    border-radius: 6px;
+    background: #fff;
+    pointer-events: none;
+}
+
+.school-login-remember__box::before {
+    content: "";
+    width: 7px;
+    height: 12px;
+    border: solid #fff;
+    border-width: 0 2px 2px 0;
+    transform: translateY(-1px) rotate(45deg);
+    visibility: hidden;
+}
+
+.school-login-remember label:hover .school-login-remember__box,
+.school-login-remember input:focus + .school-login-remember__box {
+    border-color: #6238ad;
+    background: #f5efff;
+}
+
+.school-login-remember input:active + .school-login-remember__box { background: #e9dcff; }
+.school-login-remember input:checked + .school-login-remember__box {
+    border-color: #6a3eb3;
+    background: #6a3eb3;
+}
+.school-login-remember input:checked + .school-login-remember__box::before { visibility: visible; }
+.school-login-remember input:checked:active + .school-login-remember__box {
+    border-color: #502589;
+    background: #502589;
+}
+.school-login-remember input:focus-visible + .school-login-remember__box {
+    outline: 2px solid #6238ad;
+    outline-offset: 3px;
+}
+
+.login-modern-card .school-login-support {
+    margin-top: 20px;
+    padding-top: 16px;
+    border-top: 1px solid #e8e1ef;
+    text-align: center;
+    line-height: 1.6;
+}
+.school-login-support p { margin: 0 0 8px; color: #5b506d; }
+.login-modern-card .school-login-support a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 44px;
+    max-width: 100%;
+    padding: 8px 14px;
+    border: 1px solid #a9cec0;
+    border-radius: 12px;
+    background: #edf8f2;
+    color: #14573e;
+    font-weight: 700;
+    text-decoration: none;
+    overflow-wrap: anywhere;
+    transition: none;
+}
+.school-login-support i { flex: none; font-size: 1.3em; }
+.school-login-support span { min-width: 0; }
+.login-modern-card .school-login-support a:hover { background: #e1f3e8; border-color: #51937c; }
+.login-modern-card .school-login-support a:active { background: #cdebdc; }
+.login-modern-card .school-login-support a:focus-visible { outline: 2px solid #14573e; outline-offset: 3px; }
+
+@media (forced-colors: active) {
+    .school-login-remember .school-login-remember__box {
+        forced-color-adjust: none;
+        border-color: CanvasText;
+        background: Canvas;
+    }
+    .school-login-remember input:checked + .school-login-remember__box {
+        border-color: Highlight;
+        background: Highlight;
+    }
+    .school-login-remember input:checked + .school-login-remember__box::before { border-color: HighlightText; }
+    .school-login-remember input:focus-visible + .school-login-remember__box { outline-color: Highlight; }
+}
