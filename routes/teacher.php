@@ -59,6 +59,14 @@ Route::post('dashboard/teacher/classes_lessons/store_items', 'TeacherController_
 Route::post('dashboard/teacher/lesson-content/{content}/update', 'LessonContentController@update')->name('teacher.lesson_content.update');
 Route::post('dashboard/teacher/lesson-content/{content}/attachments/{attachment}/remove', 'LessonContentController@remove')->name('teacher.lesson_content.remove');
 Route::post('dashboard/teacher/lesson-content/{content}/delete', 'LessonContentController@destroy')->name('teacher.lesson_content.delete');
+Route::prefix('dashboard/teacher/lesson-content/bulk/{source}')->where(['source'=>'[1-9][0-9]*'])->name('teacher.lesson_content.bulk.')->group(function () {
+    Route::get('options', 'LessonContentBulkController@options')->name('options');
+    Route::post('review', 'LessonContentBulkController@review')->name('review');
+    Route::post('transfer', 'LessonContentBulkController@transfer')->name('transfer');
+    Route::post('release', 'LessonContentBulkController@release')->name('release');
+    Route::post('publish', 'LessonContentBulkController@publish')->name('publish');
+    Route::get('status/{operation}', 'LessonContentBulkController@status')->where('operation','[a-fA-F0-9-]{36}')->name('status');
+});
 //show_content
 Route::get('dashboard/teacher/lessons/book_details/{lesson_id}/{teacher_id}/{room_id}/{lecture_id}', 'TeacherController_New@book_details')->name('dashboard.student.lessons.book_details');
 //Route for book of subject

@@ -1,0 +1,73 @@
+#demoModal4 {
+    --batch-ink: #23384e;
+    --batch-accent: #285c91;
+    --batch-soft: #f3f7fb;
+    --batch-line: #cbd9e5;
+}
+
+#demoModal4 .modal-dialog {
+    max-width: min(calc(100% - 24px), 540px);
+    padding-inline: 0;
+}
+
+#demoModal4 .modal-content { overflow: hidden; }
+#demoModal4 #confirm4 { display: flex; flex-direction: column; min-height: 0; }
+#demoModal4 .modal-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+#demoModal4 .modal-footer {
+    flex: none;
+    gap: 8px;
+    border-top: 1px solid var(--batch-line);
+    background: var(--batch-soft);
+}
+#demoModal4 .modal-footer > button { margin: 0; }
+
+#demoModal4 .lesson-batch { margin-top: 16px; text-align: start; color: var(--batch-ink); }
+#demoModal4 [hidden] { display: none; }
+#demoModal4 .lesson-batch fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+#demoModal4 .lesson-batch legend { width: auto; margin-bottom: 6px; font-size: 1rem; font-weight: 700; }
+#demoModal4 .lesson-batch label {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    margin: 0;
+    padding: 6px 10px;
+    border-radius: 8px;
+    cursor: pointer;
+    overflow-wrap: anywhere;
+}
+#demoModal4 .lesson-batch label:hover,
+#demoModal4 .lesson-batch label:focus-within { background: var(--batch-soft); }
+
+/* Restore radios hidden by the legacy navigation theme and size both native controls. */
+#demoModal4 .lesson-batch label input {
+    display: inline-block;
+    appearance: auto;
+    width: 18px !important;
+    height: 18px;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    accent-color: var(--batch-accent);
+}
+#demoModal4 .lesson-batch input:focus-visible { outline: 2px solid var(--batch-accent); outline-offset: 3px; }
+#demoModal4 .lesson-batch small { color: #4a637c; }
+#demoModal4 .lesson-batch .lesson-batch__rooms {
+    margin-top: 6px;
+    padding: 4px;
+    border: 1px solid var(--batch-line);
+    border-radius: 8px;
+}
+#demoModal4 .lesson-batch__count { margin: 8px 0 0; font-weight: 600; }
+#demoModal4 .lesson-batch__notice {
+    margin-top: 10px;
+    padding: 10px 12px;
+    border: 1px solid #dcbf80;
+    border-radius: 8px;
+    background: #fff8e9;
+    color: #594219;
+    overflow-wrap: anywhere;
+}
+#demoModal4 .lesson-batch__notice :is(p, ul) { margin: 0 0 8px; }
+#demoModal4 .lesson-batch__notice ul { padding-inline-start: 1.3em; }

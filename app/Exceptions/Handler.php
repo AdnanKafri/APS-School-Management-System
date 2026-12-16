@@ -53,6 +53,7 @@ class Handler extends ExceptionHandler
         if ($exception instanceof \Illuminate\Http\Exceptions\PostTooLargeException
             && $request->isMethod('POST')
             && $request->is('SMARMANger/dashboard/teacher/classes_lessons/store_items',
+                'SMARMANger/dashboard/teacher/lesson-content/bulk/*/review',
                 'SMARMANger/dashboard/video/update/*','SMARMANger/dashboard/audio/update/*')) {
             $message = __('lesson_content.server_limit', [], 'ar');
             return $request->expectsJson() ? response()->json(['message'=>$message], 413)

@@ -1,5 +1,9 @@
 @extends('teachers2.layouts.app')
 @section('css')
+<link rel="stylesheet" href="{{ asset('teachers_2/assets/css/lesson-batch.css') }}?v=20261205-cascade">
+@if (!empty($lessonBatchOptions))
+<script defer src="{{ asset('teachers_2/assets/js/lesson-batch.js') }}"></script>
+@endif
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/3.5.2/animate.min.css">
 <!--link for select-->
 <link rel="stylesheet" href="{{asset('teachers_2/assets/vendors/select2/select2.min.css')}}" />
@@ -524,14 +528,21 @@ input[type="date"]::-webkit-calendar-picker-indicator {
                 <input type="hidden" name="class_id" value="{{ $class->id }}">
                 <input type="hidden" name="room_id" value="{{ $room->id }}">
                 <input type="hidden" name="lesson_id" value="{{ $lesson->id }}">
-                <div class="modal-body">
-                    <div class="lc-field"><label for="name">اسم الدرس</label><input required type="text" name="name" id="name" placeholder="أدخل اسم الدرس"></div>
-                    <div class="lc-field"><label for="lecture_time">تاريخ ظهور الدرس</label><div class="lc-date-control"><input required name="lecture_time" id="lecture_time" type="date"><button type="button" class="lc-date-picker" data-lc-date-picker="lecture_time" aria-label="فتح التقويم" aria-controls="lecture_time" hidden><i class="mdi mdi-calendar" aria-hidden="true"></i></button></div></div>
-                </div>
-                <div class="modal-footer">
+                {{-- Avoid the legacy theme's global form div and page footer styles. --}}
+                <section class="modal-body">
+                    <section class="lc-field"><label for="name">اسم الدرس</label><input required type="text" name="name" id="name" placeholder="أدخل اسم الدرس" @if (!empty($lessonBatchOptions)) maxlength="191" value="{{ is_string(old('name')) ? old('name') : '' }}" @endif></section>
+                    <section class="lc-field"><label for="lecture_time">تاريخ ظهور الدرس</label><span class="lc-date-control"><input required name="lecture_time" id="lecture_time" type="date" @if (!empty($lessonBatchOptions)) value="{{ is_string(old('lecture_time')) ? old('lecture_time') : '' }}" @endif><button type="button" class="lc-date-picker" data-lc-date-picker="lecture_time" aria-label="فتح التقويم" aria-controls="lecture_time" hidden><i class="mdi mdi-calendar" aria-hidden="true"></i></button></span></section>
+                    @if (!empty($lessonBatchOptions))
+                        @include('teachers2.partials.lesson_batch')
+                    @endif
+                </section>
+                <section class="modal-footer">
                     <button type="button" class="lc-cancel" data-dismiss="modal">إلغاء</button>
                     <button type="submit" id="saveButton" class="lc-submit">حفظ</button>
-                </div>
+                    @if (!empty($lessonBatchOptions) && session('lesson_batch_warning.token'))
+                        <button type="submit" class="lc-submit" name="bulk_confirmation" value="{{ session('lesson_batch_warning.token') }}" data-batch-confirm>{{ __('lesson_batch.confirm') }}</button>
+                    @endif
+                </section>
             </form>
         </div>
     </div>

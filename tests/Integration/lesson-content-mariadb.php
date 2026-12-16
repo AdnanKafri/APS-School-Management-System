@@ -5,16 +5,41 @@ $worker = ($argv[1] ?? '') === '--worker';
 if (PHP_SAPI !== 'cli' || (!$worker && ($argv[1] ?? '') !== '--create-disposable-database')) exit(1);
 require __DIR__.'/../../vendor/autoload.php';
 $project = realpath(__DIR__.'/../..');
-if (file_exists($project.'/bootstrap/cache/config.php')) throw new RuntimeException('Clear/review cached configuration before fixture testing.');
 $environment = Dotenv\Dotenv::createArrayBacked($project)->load();
 if (($environment['DB_CONNECTION'] ?? '') !== 'mysql' || !in_array($environment['DB_HOST'] ?? '',['127.0.0.1','localhost'],true)
     || !empty($environment['DATABASE_URL']) || !empty($environment['DB_SOCKET'])) throw new RuntimeException('Only local MariaDB fixtures are allowed.');
+$isolatedServer = null;
+if ($descriptor = getenv('ALADHAM_LESSON_FIXTURE_SERVER')) {
+    $isolatedServer = json_decode(file_get_contents($descriptor), true, 8, JSON_THROW_ON_ERROR);
+    $fixtureRoot = realpath($isolatedServer['root'] ?? '');
+    $temp = realpath(sys_get_temp_dir());
+    if (!$fixtureRoot || dirname($fixtureRoot) !== $temp || !preg_match('/^aladham-bulk-db-[a-f0-9]{32}$/D', basename($fixtureRoot))
+        || realpath($isolatedServer['datadir'] ?? '') !== $fixtureRoot.DIRECTORY_SEPARATOR.'data'
+        || (int) ($isolatedServer['port'] ?? 0) < 10000 || (int) $isolatedServer['port'] > 65535) {
+        throw new RuntimeException('Unsafe isolated server descriptor.');
+    }
+    $environment = array_replace($environment,['DB_HOST'=>'127.0.0.1','DB_PORT'=>$isolatedServer['port'],'DB_USERNAME'=>'root','DB_PASSWORD'=>'']);
+}
 $database = $worker ? ($argv[2] ?? '') : 'aladham_lesson_test_'.bin2hex(random_bytes(8));
-$storage = $worker ? ($argv[3] ?? '') : sys_get_temp_dir().'/aladham-lesson-test-'.bin2hex(random_bytes(16));
+$fixtureParent = sys_get_temp_dir();
+if ($alternateStorage = getenv('ALADHAM_LESSON_FIXTURE_STORAGE_PARENT')) {
+    $fixtureParent = realpath($alternateStorage);
+    if (!$isolatedServer || !$fixtureParent || !is_dir($fixtureParent) || basename($fixtureParent) !== 'aladham-disposable-fixtures') {
+        throw new RuntimeException('Alternate storage requires a dedicated disposable folder and an isolated MariaDB server.');
+    }
+}
+$storage = $worker ? ($argv[3] ?? '') : $fixtureParent.'/aladham-lesson-test-'.bin2hex(random_bytes(16));
 if (!preg_match('/^aladham_lesson_test_[a-f0-9]{16}$/D',$database) || $database === ($environment['DB_DATABASE'] ?? '')) throw new RuntimeException('Unsafe fixture identity.');
-if (!preg_match('/^aladham-lesson-test-[a-f0-9]{32}$/D',basename($storage))) throw new RuntimeException('Unsafe fixture storage.');
+if (!preg_match('/^aladham-lesson-test-[a-f0-9]{32}$/D',basename($storage)) || realpath(dirname($storage)) !== realpath($fixtureParent)) {
+    throw new RuntimeException('Unsafe fixture storage.');
+}
 $pdo = new PDO('mysql:host='.$environment['DB_HOST'].';port='.($environment['DB_PORT']??3306).';charset=utf8mb4',
     $environment['DB_USERNAME'],$environment['DB_PASSWORD']??'',[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);
+if ($isolatedServer) {
+    [$serverPath, $serverPort, $version] = $pdo->query('SELECT @@datadir, @@port, VERSION()')->fetch(PDO::FETCH_NUM);
+    if (realpath($serverPath) !== realpath($isolatedServer['datadir']) || (int) $serverPort !== (int) $isolatedServer['port']
+        || stripos($version, 'MariaDB') === false) throw new RuntimeException('Isolated MariaDB identity mismatch.');
+}
 if ($worker) {
     if (json_decode(file_get_contents($storage.'/identity.json'),true)!==['database'=>$database,'project'=>$project]) throw new RuntimeException('Worker fixture identity mismatch.');
 } else {
@@ -24,12 +49,17 @@ if ($worker) {
     file_put_contents($storage.'/identity.json',json_encode(['database'=>$database,'project'=>$project]));
     echo "Disposable fixture: $database ($storage)\n";
 }
-foreach (['APP_ENV'=>'testing','DB_CONNECTION'=>'mysql','DB_HOST'=>$environment['DB_HOST'],'DB_PORT'=>$environment['DB_PORT']??3306,
+foreach (['APP_ENV'=>'testing','APP_CONFIG_CACHE'=>$storage.'/fixture-config.php','DB_CONNECTION'=>'mysql','DB_HOST'=>$environment['DB_HOST'],'DB_PORT'=>$environment['DB_PORT']??3306,
     'DB_DATABASE'=>$database,'DB_USERNAME'=>$environment['DB_USERNAME'],'DB_PASSWORD'=>$environment['DB_PASSWORD']??'',
-    'SESSION_DRIVER'=>'array','CACHE_DRIVER'=>'array','QUEUE_CONNECTION'=>'sync','VIEW_COMPILED_PATH'=>$storage.'/framework/views'] as $key=>$value) {
+    'SESSION_DRIVER'=>'array','CACHE_DRIVER'=>'array','QUEUE_CONNECTION'=>'sync','VIEW_COMPILED_PATH'=>$storage.'/framework/views',
+    'SCHOOL_AUTH_V2_ENABLED'=>'false','STUDENT_RESULTS_GLOBAL_MODE'=>'legacy','STUDENT_RESULTS_PAGES_ENABLED'=>'true',
+    'LESSON_CONTENT_BULK_ENABLED'=>'false','LESSON_CONTENT_BULK_CREATE_MISSING_ENABLED'=>'false',
+    'LESSON_CONTENT_BULK_PUSH_ENABLED'=>'true','LESSON_CONTENT_PHYSICAL_CLEANUP_ENABLED'=>'false'] as $key=>$value) {
     putenv($key.'='.$value); $_SERVER[$key]=$value; $_ENV[$key]=$value;
 }
 $app = require $project.'/bootstrap/app.php'; $app->useStoragePath($storage);
+$app->addAbsoluteCachePathPrefix($storage);
+if ($app->configurationIsCached()) throw new RuntimeException('Fixture must not use cached configuration.');
 $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
 if (Illuminate\Support\Facades\DB::getDriverName()!=='mysql'
     || Illuminate\Support\Facades\DB::selectOne('SELECT DATABASE() AS db')->db !== $database) throw new RuntimeException('Fixture connection mismatch.');
@@ -128,6 +158,25 @@ require __DIR__.'/lesson-content-cases.php';
 require __DIR__.'/lesson-content-hosting-failures.php';
 require __DIR__.'/lesson-content-unicode.php';
 require __DIR__.'/quiz-upload-capacity.php';
+require __DIR__.'/lesson-content-recovery-cases.php';
+require __DIR__.'/lesson-content-pairing-cases.php';
+$automaticEnabled = app(App\Services\LessonContentAutomaticStaging::class);
+$manualOnly = new class extends App\Services\LessonContentAutomaticStaging {
+    // Reproduce the previous review format for the original recovery and rollback fixtures.
+    public function stageBinding(int $id, string $operation, string $inputHash, array $payload): ?string { return null; }
+    public function afterPublish($row): void {}
+    public function beforeReview(int $teacher): void {}
+};
+$app->instance(App\Services\LessonContentAutomaticStaging::class,$manualOnly);
+require __DIR__.'/lesson-content-bulk-cases.php';
+require __DIR__.'/lesson-content-create-cases.php';
+$app->instance(App\Services\LessonContentAutomaticStaging::class,$automaticEnabled);
+require __DIR__.'/lesson-content-automatic-cases.php';
+require __DIR__.'/lesson-publication-capacity.php';
+if (getenv('ALADHAM_RUN_BULK_HTTP_CAPACITY') === '1') {
+    $bulkCapacity=true;
+    require __DIR__.'/lesson-content-http-capacity.php';
+}
 $result=['database'=>$database,'storage'=>$storage,'assertions'=>$assertions,'server'=>$db::selectOne('SELECT VERSION() AS v')->v];
 file_put_contents($storage.'/result.json',json_encode($result,JSON_PRETTY_PRINT));
 echo json_encode($result,JSON_PRETTY_PRINT)."\n";

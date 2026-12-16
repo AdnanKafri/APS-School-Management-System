@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Lecture;
-use App\LessonContentAttachment;
 use App\Lesson_teacher_room_term_exam;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -38,7 +37,6 @@ class LessonContentService
                     abort_if($existing->upload_deleted_at || !hash_equals($existing->upload_payload_hash, $fingerprint), 409, __('lesson_content.conflict'));
                     return $existing;
                 }
-                $begun = true; $storage->begin();
                 $content = new Lesson_teacher_room_term_exam();
                 $content->allowsPrivateMutation = true;
                 foreach (['teacher_id','class_id','room_id','lesson_id','term_id'] as $field) $content->$field = $lecture->$field;
@@ -46,6 +44,11 @@ class LessonContentService
                 $content->name_addition = $data['title']; $content->note = $data['note']; $content->addition_link = $data['link'];
                 $content->upload_request_hash = $hash; $content->upload_payload_hash = $fingerprint; $content->upload_revision = 1;
                 $content->save();
+                if ($data['files']) {
+                    if (DB::transactionLevel() !== 1) throw new \RuntimeException('Private upload requires a top-level transaction.');
+                    $begun = true;
+                    $storage->begin((int) $content->id);
+                }
                 foreach ($data['files'] as $position => $file) {
                     $meta = $data['metadata'][$position];
                     $path = $storage->store($file, $meta['extension']);
@@ -64,13 +67,7 @@ class LessonContentService
                 return $content;
             });
         } catch (\Throwable $e) {
-            if ($begun) {
-                // An interrupted COMMIT may have succeeded. Retain its journal until ownership is certain.
-                try {
-                    $rollbackCertain = DB::transactionLevel() === 0 && !LessonContentAttachment::withTrashed()->whereIn('path', $storage->paths())->exists();
-                } catch (\Throwable $ownershipError) { $rollbackCertain = false; }
-                $storage->finish(false, $rollbackCertain);
-            }
+            if ($begun) $storage->finish(false);
             throw $e;
         }
         if ($begun) $storage->finish(true);
@@ -117,7 +114,6 @@ class LessonContentService
             $attachment->delete(); $content->upload_revision++; $content->save();
             return $content;
         });
-        $this->purgeRemoved($content->id);
         return $content;
     }
 
@@ -129,23 +125,6 @@ class LessonContentService
             $content->upload_deleted_at = now(); $content->upload_revision++; $content->save();
             return $content;
         });
-        $this->purgeRemoved($content->id);
         return $content;
-    }
-
-    public function purgeRemoved($contentId = null)
-    {
-        app(LessonContentFeature::class)->requireEnabled();
-        $pending = LessonContentAttachment::onlyTrashed()->whereNull('purged_at');
-        if ($contentId !== null) $pending->where('content_id', $contentId);
-        $count = 0;
-        foreach ($pending->cursor() as $attachment) {
-            try {
-                if ($attachment->disk === LessonContentStorage::DISK && app(LessonContentStorage::class)->purge($attachment->path)) {
-                    $attachment->purged_at = now(); $attachment->save(); $count++;
-                }
-            } catch (\Throwable $e) { report($e); }
-        }
-        return $count;
     }
 }

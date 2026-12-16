@@ -9,12 +9,13 @@ $db::statement('ALTER TABLE lesson_teacher_room_term_exam DEFAULT CHARACTER SET 
 $db::statement('ALTER TABLE lesson_teacher_room_term_exam MODIFY name_addition TEXT CHARACTER SET utf8 COLLATE utf8_general_ci NULL DEFAULT NULL');
 $db::statement('ALTER TABLE lesson_teacher_room_term_exam MODIFY note TEXT CHARACTER SET utf8 COLLATE utf8_general_ci NULL DEFAULT NULL');
 $before = $snapshot();
+$journalsBefore = $disk->files('journals');
 $unicodeInput = $payload();
 $unicodeInput['note'] = "ملاحظات عربية مع رموز 🙏🌹𐍈𝄞 English";
 $response = $create([$upload('unicode.txt')], $unicodeInput);
 $assertStatus($response, 500, 'legacy three-byte note reproduces production emoji failure through real upload route');
 $check(json_decode($response->getContent(), true) === ['message'=>__('lesson_content.failed')], 'encoding failure uses existing safe generic response');
-$check($snapshot() === $before && $disk->files('journals') === [], 'rejected parent INSERT leaves no upload, notice, file or journal');
+$check($snapshot() === $before && $disk->files('journals') === $journalsBefore, 'rejected parent INSERT adds no upload, notice, file or journal');
 
 require_once $project.'/database/migrations/2026_11_14_000001_ensure_lesson_content_note_utf8mb4.php';
 $unicodeMigration = new EnsureLessonContentNoteUtf8mb4();
@@ -106,11 +107,13 @@ $check(strpos($response->getContent(),'filesteachers/legacy.pdf')!==false,'legac
 
 $unicodeFailure=false;
 App\LessonContentAttachment::creating(function () use (&$unicodeFailure) { if ($unicodeFailure) throw new RuntimeException('Unicode fixture late attachment failure'); });
-$before=$snapshot();$rowsBeforeFailure=$tableRows();$unicodeFailure=true;
+$before=$snapshot();$rowsBeforeFailure=$tableRows();$journalsBefore=$disk->files('journals');$unicodeFailure=true;
 try { $response=$create([$upload()],$unicodeInput); }
 finally { $unicodeFailure=false; }
 $assertStatus($response,500,'deliberate failure after Unicode parent/file creation');
-$check($snapshot()===$before && $tableRows()===$rowsBeforeFailure && $disk->files('journals')===[], 'Unicode failure rolls back rows and cleans only newly owned bytes');
+$after=$snapshot();
+$check(array_slice($after,0,3)===array_slice($before,0,3) && $after[3]===$before[3]+1 && $tableRows()===$rowsBeforeFailure
+    && count($disk->files('journals'))===count($journalsBefore)+1, 'Unicode failure rolls back rows and retains uncertain private bytes and evidence');
 try { $unicodeMigration->down();$check(false,'Unicode narrowing rollback must refuse'); }
 catch (RuntimeException $e) { $check(App\Lesson_teacher_room_term_exam::find($unicodeGroups[2])->note===$notes['supplementary'],'rollback refuses without removing supplementary Unicode'); }
 

@@ -17,10 +17,11 @@ $selectDisk = function ($configuration) use ($diskName) {
     config(['filesystems.disks.'.$diskName=>$configuration]);
     app('filesystem')->forgetDisk($diskName);
 };
-$failure = function ($response, $label, $before, $logOffset) use ($check, $snapshot, $assertStatus, $logPath) {
+$failure = function ($response, $label, $before, $logOffset, $held = 0) use ($check, $snapshot, $assertStatus, $logPath) {
     $assertStatus($response, 500, $label);
     $check(json_decode($response->getContent(), true) === ['message'=>__('lesson_content.failed')], $label.': response contains only localized generic message');
-    $check($snapshot() === $before, $label.': no partial parent/attachment/notice/private-file state');
+    $after=$snapshot();
+    $check(array_slice($after,0,3)===array_slice($before,0,3) && $after[3]===$before[3]+$held, $label.': no partial committed state; retain uncertain private bytes');
     $log = file_get_contents($logPath);
     $check(strlen($log) > $logOffset && strpos(substr($log, $logOffset), 'LessonContent') !== false, $label.': exception logged privately with application stack');
 };
@@ -62,14 +63,14 @@ try {
     $db::statement('ALTER TABLE lesson_content_attachments CHANGE mime_type fixture_missing_mime_type VARCHAR(127) NOT NULL');
     try { $response=$create([$upload()]); }
     finally { $db::statement('ALTER TABLE lesson_content_attachments CHANGE fixture_missing_mime_type mime_type VARCHAR(127) NOT NULL'); }
-    $failure($response, 'partial child schema passes feature gate but fails INSERT', $before, $offset);
+    $failure($response, 'partial child schema passes feature gate but fails INSERT', $before, $offset, 1);
 
     // Notification INSERT is inside the transaction; external push is not.
     $before=$snapshot(); $offset=$logOffset();
     $db::statement("CREATE TRIGGER fixture_notification_failure BEFORE INSERT ON notifications FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Fixture notification INSERT failure'");
     try { $response=$create([$upload()]); }
     finally { $db::statement('DROP TRIGGER fixture_notification_failure'); }
-    $failure($response, 'notification INSERT fails after attachment storage', $before, $offset);
+    $failure($response, 'notification INSERT fails after attachment storage', $before, $offset, 1);
 
     $db::statement('RENAME TABLE lesson_content_attachments TO fixture_absent_attachment_table');
     try { $response=$create([$upload()]); }

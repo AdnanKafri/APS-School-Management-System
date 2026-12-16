@@ -16,6 +16,7 @@
     }
     function initialize() {
         document.querySelectorAll('[data-lesson-file-picker]').forEach(function (input) {
+            input.addEventListener('lessonlimits', function () { validate(input); });
             var field = input.closest('.lc-upload-field');
             var group = input.closest('.Group');
             if (!field || !group) {

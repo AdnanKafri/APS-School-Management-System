@@ -31,11 +31,15 @@
     </style>
     <link rel="stylesheet" href="{{ asset('assets/css/lesson-workspace.css') }}?v=20261106-layout2">
     <link rel="stylesheet" href="{{ asset('teachers_2/assets/css/lesson-upload-selection.css') }}?v=20261106">
+    @if (app(\App\Services\LessonContentBulkPublishing::class)->ready())
+        <link rel="stylesheet" href="{{ asset('teachers_2/assets/css/lesson-content-bulk.css') }}?v=20261215b">
+    @endif
 @endsection
 
 
 @section('content')
 @php($privateLessonContent = app(\App\Services\LessonContentFeature::class)->enabled())
+@php($bulkLessonContent = $privateLessonContent && app(\App\Services\LessonContentBulkPublishing::class)->ready())
 @php($lessonUploadLimits = app(\App\Services\LessonContentLimits::class)->values())
 @if (session()->has('Add'))
 <script>
@@ -165,7 +169,16 @@
                                                 </span>
                                                 <input type="file" data-lesson-file-picker name="{{ $privateLessonContent ? 'attachments[]' : 'addition' }}" @if ($privateLessonContent) multiple data-max-files="{{ $lessonUploadLimits['max_files'] }}" data-max-file-bytes="{{ $lessonUploadLimits['max_file_bytes'] }}" data-max-total-bytes="{{ $lessonUploadLimits['max_total_bytes'] }}" data-count-error="{{ app(\App\Services\LessonContentLimits::class)->message('limit_count') }}" data-file-error="{{ app(\App\Services\LessonContentLimits::class)->message('limit_file') }}" data-total-error="{{ app(\App\Services\LessonContentLimits::class)->message('limit_total') }}" @endif id="lc-addition" aria-label="رفع ملف">
                                               </label>
-                                             @if ($privateLessonContent)<small>{{ app(\App\Services\LessonContentLimits::class)->message('limits_help') }}</small>@endif
+                                             @if ($privateLessonContent)
+                                                 @php($policy = app(\App\Services\LessonContentLimits::class))
+                                                 <small data-lc-limit-help @if ($bulkLessonContent)
+                                                     data-bulk-total="{{ $policy->values(true)['max_total_bytes'] }}"
+                                                     data-bulk-count="{{ $policy->values(true)['max_files'] }}"
+                                                     data-bulk-total-error="{{ $policy->message('limit_total', true) }}"
+                                                     data-bulk-count-error="{{ $policy->message('limit_count', true) }}"
+                                                     data-bulk-help="{{ $policy->message('limits_help', true) }}"
+                                                 @endif>{{ $policy->message('limits_help') }}</small>
+                                             @endif
 
                                           </div>
                                         </div>
@@ -178,6 +191,9 @@
                                     </div>
                                 @endif
                                </div><!--end row-->
+                               @if ($bulkLessonContent)
+                                   @include('teachers2.partials.lesson_content_bulk')
+                               @endif
                               <div class="row lc-form-actions" style="justify-content: center;padding-top: 20px;">
                                  <div class="col-md-2">
                                   <button class="btn" type="submit">
@@ -495,8 +511,12 @@
 
 @endsection
 @section('js')
-<script src="{{ asset('teachers_2/assets/js/lesson-upload-selection.js') }}?v=20261125-limits"></script>
+<script src="{{ asset('teachers_2/assets/js/lesson-upload-selection.js') }}?v=20261216"></script>
 <script src="{{ asset('teachers_2/assets/js/lesson-content-management.js') }}?v=20261106"></script>
+@if (app(\App\Services\LessonContentBulkPublishing::class)->ready())
+    <script defer src="{{ asset('teachers_2/assets/js/lesson-file-transfers.js') }}?v=20261215b"></script>
+    <script defer src="{{ asset('teachers_2/assets/js/lesson-content-bulk.js') }}?v=20261216"></script>
+@endif
 <script src="{{ asset('assets/js/lesson-workspace.js') }}?v=20261106-selection"></script>
 
 @endsection

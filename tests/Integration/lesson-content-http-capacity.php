@@ -11,13 +11,18 @@ $source.= <<<'PHP'
 require $project.'/vendor/autoload.php';
 file_put_contents($fixtureStorage.'/http-progress.log', 'router entered '.microtime(true)."\n",FILE_APPEND);
 $app=require $project.'/bootstrap/app.php';$app->useStoragePath($fixtureStorage);
+$app->addAbsoluteCachePathPrefix($fixtureStorage);
+if ($app->configurationIsCached()) { http_response_code(403); exit; }
 $request=Illuminate\Http\Request::capture();$app->instance('request',$request);
 $kernel=$app->make(Illuminate\Contracts\Http\Kernel::class);$kernel->bootstrap();
 if (!app()->environment('testing') || Illuminate\Support\Facades\DB::selectOne('SELECT DATABASE() AS db')->db !== $fixtureDatabase) { http_response_code(403);exit; }
-config(['lesson_content.enabled'=>true,'lesson_content.max_files'=>30,'lesson_content.max_file_bytes'=>104857600,'lesson_content.max_total_bytes'=>157286400,'session.driver'=>'file','session.cookie'=>'fixture_capacity_session','session.secure'=>false,'session.domain'=>null,'queue.default'=>'sync','app.debug'=>false]);
-Illuminate\Support\Facades\Auth::setUser(App\User::findOrFail(1));
+config(['lesson_content.enabled'=>true,'lesson_content.max_files'=>20,'lesson_content.max_file_bytes'=>104857600,'lesson_content.max_total_bytes'=>157286400,'session.driver'=>'file','session.cookie'=>'fixture_capacity_session','session.secure'=>false,'session.domain'=>null,'queue.default'=>'sync','app.debug'=>false]);
+$bulk = preg_match('~^SMARMANger/dashboard/teacher/lesson-content/bulk/95266/(transfer|review|publish)$~D',$request->path());
+if ($bulk) config(['lesson_content_bulk.enabled'=>true,'lesson_content_bulk.create_missing_enabled'=>true,
+    'lesson_content_bulk.push_enabled'=>false,'lesson_content.max_total_bytes'=>2040*1048576]);
+Illuminate\Support\Facades\Auth::setUser($bulk ? App\User::where('teacher_id',266)->firstOrFail() : App\User::findOrFail(1));
 Illuminate\Support\Facades\Route::get('/_fixture/csrf',function(){return response()->json(['token'=>csrf_token()]);})->middleware('web');
-if (!in_array($request->path(),['SMARMANger/dashboard/teacher/classes_lessons/store_items','_fixture/csrf'],true)) {http_response_code(404);exit;}
+if (!$bulk && !in_array($request->path(),['SMARMANger/dashboard/teacher/classes_lessons/store_items','_fixture/csrf'],true)) {http_response_code(404);exit;}
 file_put_contents($fixtureStorage.'/http-progress.log', 'kernel start '.microtime(true)."\n",FILE_APPEND);
 $response=$kernel->handle($request);file_put_contents($fixtureStorage.'/http-progress.log','kernel end '.microtime(true)."\n",FILE_APPEND);$response->send();$kernel->terminate($request,$response);
 PHP;
@@ -43,14 +48,14 @@ try {
     fclose($pipes[0]);$csrfBody=stream_get_contents($pipes[1]);$csrfError=stream_get_contents($pipes[2]);fclose($pipes[1]);fclose($pipes[2]);
     $check(proc_close($csrfProcess)===0,'fixture CSRF transport succeeds: '.$csrfError);
     $csrf=json_decode($csrfBody,true)['token']??null;$check(is_string($csrf) && strlen($csrf)>20,'real session CSRF token obtained');
-    $sendMultipart=function(array $files)use($payload,$url,$address,$nonce,$cookieFile,$csrf) {
-        $fields=$payload();$fields['attachment_count']=count($files);$fields['_token']=$csrf;
+    $sendMultipart=function(array $files, $route=null, $fields=null)use($payload,$url,$address,$nonce,$cookieFile,$csrf) {
+        $fields=$fields ?? $payload();$fields['attachment_count']=$fields['attachment_count'] ?? count($files);$fields['_token']=$csrf;
         $command=[PHP_OS_FAMILY==='Windows'?'curl.exe':'curl','--silent','--show-error','--max-time','600',
             '--header','Accept: application/json','--header','X-Fixture-Key: '.$nonce,'--header','Expect:',
             '--cookie',$cookieFile,'--cookie-jar',$cookieFile,'--write-out',"\n%{http_code}"];
         foreach($fields as $key=>$value){$command[]='--form-string';$command[]=$key.'='.$value;}
         foreach($files as $index=>$file){$command[]='--form';$command[]='attachments['.$index.']=@'.$file->getRealPath().';filename='.$file->getClientOriginalName();}
-        $command[]='http://'.$address.$url;
+        $command[]='http://'.$address.($route ?? $url);
         $curl=proc_open($command,[0=>['pipe','r'],1=>['pipe','w'],2=>['pipe','w']],$pipes);
         if(!is_resource($curl))throw new RuntimeException('Cannot start system curl.');fclose($pipes[0]);
         $output=stream_get_contents($pipes[1]);$error=stream_get_contents($pipes[2]);fclose($pipes[1]);fclose($pipes[2]);
@@ -58,10 +63,42 @@ try {
         $split=strrpos($output,"\n");$body=substr($output,0,$split);$status=(int)substr($output,$split+1);
         return [$status,json_decode($body,true),substr($body,0,500)];
     };
-    $files=[];for($i=0;$i<30;$i++)$files[]=$upload();
+    if (!empty($bulkCapacity)) {
+        $prefix='/SMARMANger/dashboard/teacher/lesson-content/bulk/95266/';
+        $base=['upload_token'=>(string)Illuminate\Support\Str::uuid(),'name_addition'=>'HTTP capacity'];
+        $manifest=$base+['mode'=>'all','snapshot'=>$json($fixtures[266]['request']('GET','options'))['snapshot'],'attachment_count'=>10];
+        [$status,,$text]=$sendMultipart([],$prefix.'review',$manifest+['preview'=>'1','preview_bytes'=>170*1048576]);
+        $check($status===200,'bulk preview '.$text);
+        foreach (range(0,9) as $i) {
+            $slot=(string)Illuminate\Support\Str::uuid();
+            $path=$storage.'/uploads/transfer-'.$i;
+            $handle=fopen($path,'wb');
+            for ($j=0;$j<17;$j++) fwrite($handle,str_repeat(chr(65+$i),1048576));
+            fclose($handle);
+            $file=new Illuminate\Http\UploadedFile($path,"part$i.txt",null,UPLOAD_ERR_OK,true);
+            [$status,$part,$text]=$sendMultipart([$file],$prefix.'transfer',$base+['slot'=>$slot]);
+            $check($status===200,'17 MiB ticket '.$status);
+            foreach (['name'=>"part$i.txt",'slot'=>$slot,'key'=>$part['key']] as $k=>$v) $manifest["tickets[$i][$k]"]=$v;
+        }
+        [$status,$ready,$text]=$sendMultipart([],$prefix.'review',$manifest);
+        $check($status===200 && $ready['state']==='ready','170 MiB assembled under 160M POST '.$status.' '.$text);
+        [$status,$published,$text]=$sendMultipart([],$prefix.'publish',$confirmation($ready));
+        $check($status===200 && $published['state']==='published','bulk HTTP publication '.$status.' '.$text);
+        $operation=$receipt($ready);
+        $paths=json_decode($operation->result,true)['paths'];
+        $check(count($paths)===20 && count(array_unique($paths))===2 && !$operation->retained_bytes,'independent copies and released reservation');
+        foreach ($paths as $path=>$owner) $check($disk->size($path)===17*1048576,'physical copy size');
+        echo "HTTP bulk: 170 MiB input, 340 MiB published, 160M POST.\n";
+        return;
+    }
+    $files=[];for($i=0;$i<20;$i++)$files[]=$upload();
     [$status,$body,$text]=$sendMultipart($files);
-    $check($status===200,'real multipart accepts 30 files ['.$status.']: '.$text);
-    $check(App\LessonContentAttachment::where('content_id',$body['content_id'])->count()===30,'HTTP count matches 30 stored fixture attachments');
+    $check($status===200,'real multipart accepts 20 files ['.$status.']: '.$text);
+    $check(App\LessonContentAttachment::where('content_id',$body['content_id'])->count()===20,'HTTP count matches 20 stored fixture attachments');
+    $files[]=$upload();
+    $before=$snapshot();
+    [$status,$body,$text]=$sendMultipart($files);
+    $check($status===422 && $snapshot()===$before,'real multipart rejects file 21 without writes');
     $sources=[$project.'/login/assets/img/login-bg.mp4'];
     if(getenv('ALADHAM_SMALL_MP4_FIXTURE'))array_unshift($sources,getenv('ALADHAM_SMALL_MP4_FIXTURE'));
     foreach($sources as $source) {

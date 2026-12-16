@@ -1523,6 +1523,7 @@ class TeacherController_New extends Controller
     public function lectures($lesson_id, $teacher_id, $room_id)
     {
         [$year] = $this->requireCurrentTeacherAssignment($room_id, $lesson_id);
+        $lessonBatchOptions = app(\App\Services\MultiSectionLessonCreation::class)->options(Auth::user(), $room_id, $lesson_id);
         $teacher_id = Auth::user()->teacher_id;
         $terms = Term_year::where('current_term', '1')->where('year_id', $year->id)->first();
         $teacher = Teacher::find($teacher_id);
@@ -1542,7 +1543,7 @@ class TeacherController_New extends Controller
             'class',
             'room',
             'message',
-            'lesson_id', 'room_id',
+            'lesson_id', 'room_id', 'lessonBatchOptions',
         ));
     }
     public function search_lecture(Request $request)
@@ -1609,6 +1610,24 @@ class TeacherController_New extends Controller
     //for add lesson to subject
     public function store_lecture(Request $request)
     {
+        $batch = app(\App\Services\MultiSectionLessonCreation::class);
+        if ($batch->enabled()) {
+            $input = $request->only(['name', 'lecture_time', 'bulk_mode', 'bulk_rooms', 'bulk_operation_id']);
+            try {
+                $result = $batch->create($request);
+            } catch (\Illuminate\Database\QueryException $e) {
+                \Illuminate\Support\Facades\Log::warning('Lesson batch save failed.', ['code' => $e->getCode()]);
+                return redirect()->back()->withInput($input)->withErrors(['bulk_mode' => __('lesson_batch.unavailable')]);
+            }
+            $redirect = redirect()->route('dashboard.lessons.lectures', [$request->input('lesson_id'),
+                Auth::user()->teacher_id, $request->input('room_id')]);
+            if (isset($result['warning'])) {
+                return $redirect->withInput($input)->with('lesson_batch_warning', $result['warning']);
+            }
+            return $redirect->with('success', __('lesson_batch.saved', ['count' => $result['count']]));
+        }
+        abort_if(array_intersect(array_keys($request->all()), $batch::FIELDS), 403);
+
         $now=Carbon::now() ;
         [$year] = $this->requireCurrentTeacherAssignment($request->room_id, $request->lesson_id);
         $terms = Term_year::where('current_term', '1')->where('year_id', $year->id)->first();

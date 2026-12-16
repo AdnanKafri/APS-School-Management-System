@@ -18,7 +18,8 @@ class LessonContentInput
     public function read(Request $request)
     {
         $policy = app(LessonContentLimits::class);
-        $limits = $policy->values();
+        $assembled = $request->attributes->get('lesson_verified_transfers') === true;
+        $limits = $policy->values($assembled);
         $data = Validator::make($request->all(), [
             'name_addition'=>'required|string|max:500', 'note'=>'nullable|string|max:2000',
             'addition_link'=>'nullable|url|max:2048', 'upload_token'=>'nullable|uuid',
@@ -28,7 +29,7 @@ class LessonContentInput
             'note.max'=>'يجب ألا تتجاوز الملاحظات 2000 حرف.', 'note.string'=>'يرجى إدخال الملاحظات كنص.',
             'addition_link.url'=>'يرجى إدخال رابط صحيح يبدأ بـ http أو https.',
             'upload_token.uuid'=>'انتهت صلاحية نموذج الرفع. يرجى إعادة فتح الصفحة.',
-            'attachment_count.max'=>$policy->message('limit_count'),
+            'attachment_count.max'=>$policy->message('limit_count', $assembled),
             'attachment_count.required_with'=>'يرجى إعادة فتح نموذج الرفع لاكتمال التحقق من عدد الملفات.',
         ])->validate();
         if (!empty($data['addition_link']) && !in_array(strtolower(parse_url($data['addition_link'], PHP_URL_SCHEME)), ['http','https'], true)) {
@@ -40,7 +41,7 @@ class LessonContentInput
         if (array_key_exists('attachments', $all) && array_key_exists('addition', $all)) self::reject('يرجى استخدام حقل ملفات واحد.');
         $files = $all['attachments'] ?? (isset($all['addition']) ? [$all['addition']] : []);
         if (!is_array($files) || count($files) > $limits['max_files'] || array_keys($files) !== range(0, count($files)-1) && $files !== []) {
-            self::reject($policy->message('limit_count'));
+            self::reject($policy->message('limit_count', $assembled));
         }
         if (array_key_exists('attachments', $all) && empty($data['upload_token'])) self::reject('يرجى إعادة فتح نموذج الرفع.', 'upload_token');
         if (isset($data['attachment_count']) && (int)$data['attachment_count'] !== count($files)) self::reject('لم تصل جميع الملفات. يرجى إعادة اختيارها والتحقق من حدود الرفع.');
@@ -52,7 +53,7 @@ class LessonContentInput
             $size = $file->getSize();
             if ($size <= 0 || $size > $limits['max_file_bytes']) self::reject($policy->message('limit_file'));
             $total += $size;
-            if ($total > $limits['max_total_bytes']) self::reject($policy->message('limit_total'));
+            if ($total > $limits['max_total_bytes']) self::reject($policy->message('limit_total', $assembled));
         }
         $metadata = [];
         foreach ($files as $file) {

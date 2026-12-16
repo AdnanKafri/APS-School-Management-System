@@ -77,6 +77,15 @@ limits.select(['a.txt','b.txt']); assert.equal(limits.selectedCount.value, 2); a
 limits.select(Array(6).fill('a.txt')); assert.match(limits.input.validationMessage, /5 files/);
 limits.select([{name:'large.txt',size:10*1024*1024+1}]); assert.match(limits.input.validationMessage, /10 MiB/);
 limits.select(Array(3).fill({name:'nine.txt',size:9*1024*1024})); assert.match(limits.input.validationMessage, /25 MiB/);
+const selected = limits.input.files;
+limits.input.dataset.maxTotalBytes = String(30*1024*1024);
+limits.input.dispatchEvent({type:'lessonlimits'});
+assert.equal(limits.input.validationMessage, '');
+assert.strictEqual(limits.input.files, selected);
+limits.input.dataset.maxTotalBytes = String(25*1024*1024);
+limits.input.dispatchEvent({type:'lessonlimits'});
+assert.match(limits.input.validationMessage, /25 MiB/);
+assert.equal(limits.selectedCount.value, 3);
 limits.select(['valid.txt']); assert.equal(limits.input.validationMessage, ''); assert.equal(limits.selectedCount.value, 1);
 limits.list.children[0].children[1].dispatchEvent({type:'click'}); assert.equal(limits.selectedCount.value, 0);
 Object.assign(limits.input.dataset, {maxFiles:'30', maxFileBytes:String(100*1024*1024), maxTotalBytes:String(150*1024*1024), countError:'30 files maximum', fileError:'100 MiB', totalError:'150 MiB'});

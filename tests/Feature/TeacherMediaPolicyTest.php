@@ -47,8 +47,9 @@ class TeacherMediaPolicyTest extends TestCase
         config(['lesson_content.max_files'=>30,'lesson_content.max_file_bytes'=>2147483648,'lesson_content.max_total_bytes'=>2147483648]);
         $this->assertSame(2139095040,$host->values()['max_file_bytes']);
         $largerPost=$this->limits(['file'=>2147483648,'post'=>2056*1048576,'count'=>20]);
-        $this->assertSame(2147483648,$largerPost->values()['max_file_bytes']);
-        $this->assertSame(2056*1048576,$largerPost->requestBytes());
+        $this->assertSame(2040*1048576,$largerPost->values()['max_file_bytes']);
+        $this->assertSame(2048*1048576,$largerPost->requestBytes());
+        $this->assertSame(2040*1048576,$largerPost->values(true)['max_total_bytes']);
         $small=$this->limits(['file'=>2*1048576,'post'=>8*1048576,'count'=>5]);
         $this->assertSame(5,$small->values()['max_files']); $this->assertSame(2*1048576,$small->values()['max_file_bytes']);
         $this->assertLessThan(8*1048576,$small->values()['max_total_bytes']);

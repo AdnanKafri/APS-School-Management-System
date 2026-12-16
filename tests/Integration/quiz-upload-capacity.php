@@ -144,7 +144,7 @@ foreach($videoSources as $source) {
     $legacyEntry=App\Lesson_teacher_room_term_exam::where('id','>',$legacyBefore)->where('type','0')->first();
     $check($legacyEntry && $public->exists($legacyEntry->video) && hash_file('sha256',$public->path($legacyEntry->video))===hash_file('sha256',$source),'legacy video path/bytes preserved in isolated public disk');
 }
-$serverLimit=Illuminate\Http\Request::create('http://localhost'.$url,'POST',[],[],[],['CONTENT_LENGTH'=>200*1048576,'HTTP_ACCEPT'=>'application/json']);
+$serverLimit=Illuminate\Http\Request::create('http://localhost'.$url,'POST',[],[],[],['CONTENT_LENGTH'=>2049*1048576,'HTTP_ACCEPT'=>'application/json']);
 $assertStatus($app->make(Illuminate\Contracts\Http\Kernel::class)->handle($serverLimit),413,'PHP post-size middleware rejection has localized response');
 $invalid=$payload();$invalid['attachment_count']=1;
 $badPath=$storage.'/uploads/php-error';file_put_contents($badPath,'Not received');
@@ -152,11 +152,13 @@ $assertStatus($create([new Illuminate\Http\UploadedFile($badPath,'failed.mp4',nu
 $legacyInvalid=$payload();$legacyInvalid['type']='0';$legacyInvalid['name_video']='Rejected legacy video';$before=$snapshot();
 $assertStatus($http($accounts[1],'POST',$url,$legacyInvalid,['video_in'=>new Illuminate\Http\UploadedFile($badPath,'failed.mp4',null,UPLOAD_ERR_INI_SIZE,true)]),422,'legacy Video tab cannot report success for a PHP-rejected file');
 $check($snapshot()===$before,'rejected legacy upload creates no blank content/notifications');
-$before=$snapshot();$lateCapacityFailure=false;
+$before=$snapshot();$journalsBefore=$disk->files('journals');$lateCapacityFailure=false;
 App\LessonContentAttachment::creating(function()use(&$lateCapacityFailure){if($lateCapacityFailure)throw new RuntimeException('Isolated large-file late failure');});
 $lateCapacityFailure=true;
 try{$response=$create([$sizedUpload(11*1048576)]);}finally{$lateCapacityFailure=false;}
 $assertStatus($response,500,'large-file post-storage failure');
-$check($snapshot()===$before && $disk->files('journals')===[],'large-file rollback removes owned bytes and journal without orphans');
+$after=$snapshot();
+$check(array_slice($after,0,3)===array_slice($before,0,3) && $after[3]===$before[3]+1
+    && count($disk->files('journals'))===count($journalsBefore)+1,'large-file rollback retains private bytes but creates no usable attachment');
 if (getenv('ALADHAM_RUN_HTTP_CAPACITY') === '1') require __DIR__.'/lesson-content-http-capacity.php';
 else echo "Large real multipart tests not requested; set ALADHAM_RUN_HTTP_CAPACITY=1 to run the isolated HTTP transport gate.\n";
