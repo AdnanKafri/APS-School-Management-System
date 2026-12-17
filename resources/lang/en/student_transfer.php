@@ -9,6 +9,9 @@ return [
         'bulk_result' => ':success students were transferred successfully; :failed could not be transferred.',
     ],
     'validation' => [
+        'historical_ownership' => 'Transfer stopped. Ask the grade administrator to verify the original section visit for earlier results.',
+        'competing_results' => 'Transfer stopped. Ask the grade administrator to review multiple earned results for one assessment.',
+        'invalid_assessment_history' => 'Transfer stopped. Review the assessment definitions and original student and section records.',
         'visit_migration_required' => 'Return transfers require activation of the academic visit foundation. Ask the system administrator to review the named migration.',
         'reconciliation_required' => 'The current section could not be verified. Approve it on the student page before transferring. No records were changed.',
         'reconciliation_stale' => 'The enrollment changed since this form was opened. Reload and review it before confirming.',

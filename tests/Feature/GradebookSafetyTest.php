@@ -29,6 +29,7 @@ class GradebookSafetyTest extends TestCase
     use \Tests\Concerns\TimetableFixtures;
     use \Tests\Concerns\SectionTransferHistoryChecks;
     use \Tests\Concerns\AcademicVisitChecks;
+    use \Tests\Concerns\HistoricalAttributionChecks;
     use \Tests\Concerns\StudentTransferUxChecks;
     use \Tests\Concerns\PostTransferRegressionChecks;
     use \Tests\Concerns\PostTransferCorrectiveChecks;

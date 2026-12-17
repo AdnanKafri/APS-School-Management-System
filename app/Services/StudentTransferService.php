@@ -254,6 +254,7 @@ class StudentTransferService
                     throw new \RuntimeException('student_transfer.validation.transfer_placement_mismatch');
                 }
 
+                app(HistoricalResultAttribution::class)->beforeTransfer($currentPlacement, $targetRoom);
                 app(AcademicVisitRecords::class)->closeVisit($currentPlacement);
                 $currentPlacement->effective_to = now();
                 $currentPlacement->status = 'closed';
