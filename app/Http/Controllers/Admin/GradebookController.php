@@ -96,7 +96,7 @@ class GradebookController extends Controller
         $rooms = Room::where('class_id', $classId)->where('year_id', $year->id)->paginate(paginate_num);
         $count = Room::count();
 
-        return view('admin.gradebook.view_rooms', compact('rooms', 'count'));
+        return view('admin.gradebook.view_rooms', compact('rooms', 'count', 'classId'));
     }
 
     /**

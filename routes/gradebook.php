@@ -31,6 +31,8 @@ Route::group(['prefix' => 'SMT/admin/gradebook', 'middleware' => ['auth', 'rolea
     Route::get('/view/subject/rooms/{classId}', 'Admin\GradebookController@viewRooms')->name('admin.gradebook.view_rooms');
     Route::get('/view/subject/subjects/{roomId}', 'Admin\GradebookController@viewSubjects')->name('admin.gradebook.view_subjects');
     Route::get('/view/subject/grid', 'Admin\GradebookController@viewGridSimple')->name('admin.gradebook.view_grid_simple');
+    Route::get('/reports/classes/{classId}', 'Admin\GradebookClassReportController@show')->where('classId','[1-9][0-9]{0,9}')->name('admin.gradebook.class_reports.show');
+    Route::get('/reports/classes/{classId}/excel', 'Admin\GradebookClassReportController@excel')->where('classId','[1-9][0-9]{0,9}')->name('admin.gradebook.class_reports.excel');
     
     // View by Student flow
     Route::get('/view/student/classes', 'Admin\GradebookController@viewClassesStudent')->name('admin.gradebook.view_classes_student');

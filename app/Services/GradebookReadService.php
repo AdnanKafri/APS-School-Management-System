@@ -39,50 +39,18 @@ class GradebookReadService
             ->when($termIds !== null, function ($q) use ($termIds) { $q->whereIn('id', $termIds); })
             ->orderBy('id')->get();
         $components = GradebookConfigService::getConfig($subject->id, $room->year_id);
-        $assessments = collect();
-        $issues = [];
-
         $definitions = Exams2::where('room_id', $room->id)->where('class_id', $room->class_id)
             ->where('lesson_id', $subject->id)->whereIn('term_id', $terms->pluck('id'))->orderBy('id')->get();
         $results = Exam_result2::whereIn('exam_id', $definitions->pluck('id'))
             ->whereIn('user_id', $studentIds)->get()->groupBy('exam_id');
-        $containerCounts = $definitions->groupBy(function ($definition) {
-            return $definition->term_id . ':' . $definition->name;
-        })->map->count();
-        foreach ($definitions as $definition) {
-            // Existing dynamic containers have no separate FK. Resolve their reserved
-            // name only inside the exact class/room/lesson/term/type context.
-            $dynamic = null;
-            if (preg_match('/^Dynamic_Section_(\d+)$/D', (string) $definition->name, $match)) {
-                if ((int) $definition->type !== 1 || (int) $match[1] < 100) {
-                    $issues[] = 'exams2:' . $definition->id;
-                    continue;
-                }
-                $dynamic = (int) $match[1];
-            }
-            $source = $dynamic !== null ? $dynamic : ((int) $definition->type === 1 ? 'LEGACY_EXAM' : ((int) $definition->type === 2 ? 'LEGACY_HOMEWORK' : null));
-            $assessment = $this->assessment('exams2', $definition, $source,
-                $results->get($definition->id, collect()), $terms, $issues);
-            foreach (app(AssessmentContinuityService::class)->resolve($definition, $studentIds) as $studentId => $resolved) {
-                $assessment['results'][$studentId] = $resolved;
-                if ($resolved['state'] === 'conflict') $issues[] = 'exams2:' . $definition->id . ':continuity';
-            }
-            $assessment['ambiguous_container'] = $dynamic !== null && $containerCounts[$definition->term_id . ':' . $definition->name] > 1;
-            if ($assessment['ambiguous_container']) $issues[] = 'exams2:' . $definition->id . ':container';
-            $assessments->push($assessment);
-        }
-
         $legacy = Lesson_teacher_room_term_exam::where('room_id', $room->id)
             ->where('lesson_id', $subject->id)->whereIn('term_id', $terms->pluck('id'))->orderBy('id')->get();
         $legacyResults = Exam_result::whereIn('exam_id', $legacy->pluck('id'))
             ->whereIn('user_id', $studentIds)->where('status', '1')->get()->groupBy('exam_id');
-        foreach ($legacy as $definition) {
-            if (!$legacyResults->has($definition->id)) {
-                continue; // Lessons/videos without a confirmed result are not assessments to display.
-            }
-            $assessments->push($this->assessment('lesson_teacher_room_term_exam', $definition, 'LEGACY_ORAL',
-                $legacyResults->get($definition->id, collect()), $terms, $issues));
-        }
+        [$assessments, $issues] = $this->assessmentColumns($definitions, $results, $legacy, $legacyResults, $terms,
+            function ($definition) use ($studentIds) {
+                return app(AssessmentContinuityService::class)->resolve($definition, $studentIds);
+            });
 
         $marks = [];
         foreach ($terms as $term) {
@@ -108,6 +76,49 @@ class GradebookReadService
         }
         $historical = $this->unmappedHistory($room, $subject, $studentIds, $terms);
         return compact('terms', 'components', 'assessments', 'marks', 'issues', 'historical');
+    }
+
+    /** Project the same columns from already loaded records for the class report. */
+    public function assessmentColumns($definitions, $results, $legacy, $legacyResults, $terms, callable $project, ?AcademicVisitReadContext $visits = null): array
+    {
+        $assessments = collect();
+        $issues = [];
+
+        $containerCounts = $definitions->groupBy(function ($definition) {
+            return $definition->term_id . ':' . $definition->name;
+        })->map->count();
+        foreach ($definitions as $definition) {
+            // Existing dynamic containers have no separate FK. Resolve their reserved
+            // name only inside the exact class/room/lesson/term/type context.
+            $dynamic = null;
+            if (preg_match('/^Dynamic_Section_(\d+)$/D', (string) $definition->name, $match)) {
+                if ((int) $definition->type !== 1 || (int) $match[1] < 100) {
+                    $issues[] = 'exams2:' . $definition->id;
+                    continue;
+                }
+                $dynamic = (int) $match[1];
+            }
+            $source = $dynamic !== null ? $dynamic : ((int) $definition->type === 1 ? 'LEGACY_EXAM' : ((int) $definition->type === 2 ? 'LEGACY_HOMEWORK' : null));
+            $assessment = $this->assessment('exams2', $definition, $source,
+                $results->get($definition->id, collect()), $terms, $issues, $visits);
+            foreach ($project($definition) as $studentId => $resolved) {
+                $assessment['results'][$studentId] = $resolved;
+                if ($resolved['state'] === 'conflict') $issues[] = 'exams2:' . $definition->id . ':continuity';
+            }
+            $assessment['ambiguous_container'] = $dynamic !== null && $containerCounts[$definition->term_id . ':' . $definition->name] > 1;
+            if ($assessment['ambiguous_container']) $issues[] = 'exams2:' . $definition->id . ':container';
+            $assessments->push($assessment);
+        }
+
+        foreach ($legacy as $definition) {
+            if (!$legacyResults->has($definition->id)) {
+                continue; // Lessons/videos without a confirmed result are not assessments to display.
+            }
+            $assessments->push($this->assessment('lesson_teacher_room_term_exam', $definition, 'LEGACY_ORAL',
+                $legacyResults->get($definition->id, collect()), $terms, $issues, $visits));
+        }
+
+        return [$assessments, $issues];
     }
 
     private function unmappedHistory(Room $room, Lesson $subject, $studentIds, $terms)
@@ -151,10 +162,10 @@ class GradebookReadService
         return $history;
     }
 
-    private function assessment($table, $definition, $source, $records, $terms, &$issues)
+    private function assessment($table, $definition, $source, $records, $terms, &$issues, ?AcademicVisitReadContext $visits)
     {
         $values = [];
-        $visits = new AcademicVisitReadContext($records, [$definition->room_id]);
+        $visits = $visits ?? new AcademicVisitReadContext($records, [$definition->room_id]);
         foreach ($records->groupBy('user_id') as $studentId => $rows) {
             if ($rows->count() !== 1) {
                 $issues[] = $table . ':' . $definition->id . ':duplicate';

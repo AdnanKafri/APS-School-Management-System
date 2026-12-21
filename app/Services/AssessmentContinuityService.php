@@ -21,6 +21,20 @@ class AssessmentContinuityService
 
         $members = DB::table('assessment_equivalence_members')->where('identity', $member->identity)->get();
         $definitions = Exams2::whereIn('id', $members->pluck('exam_id'))->get()->keyBy('id');
+        $valid = $this->validGroup($members, $definitions, $read);
+        $entryContexts = app(CurrentStudentMembership::class)->assessmentEntryContexts(
+            $studentIds, $member->year_id, $target->room_id);
+        $eligible = array_keys($entryContexts);
+        $placements = DB::table('student_academic_placements')->whereIn('student_id', $eligible)
+            ->where('year_id', $member->year_id)->where('class_id', $member->class_id)->get()->groupBy('student_id');
+        $originals = Exam_result2::whereIn('exam_id', $members->pluck('exam_id'))->whereIn('user_id', $eligible)->get();
+        $visits = new AcademicVisitReadContext($originals);
+        $roomNames = DB::table('rooms')->whereIn('id', $members->pluck('room_id'))->pluck('name', 'id');
+        return $this->projectMapped($target, $member, $valid, $definitions, $entryContexts, $placements, $originals, $visits, $roomNames);
+    }
+
+    public function validGroup($members, $definitions, ?AssessmentContextReadSnapshot $read): bool
+    {
         // An unused peer may be withdrawn by Admin, leaving a valid singleton.
         $valid = $members->count() >= 1 && $definitions->count() === $members->count();
         $expected = null;
@@ -36,17 +50,14 @@ class AssessmentContinuityService
                 $expected = $context;
             } catch (ValidationException $e) { $valid = false; }
         }
-        // Never widen historical reads: carry only into the student's operational placement.
-        $entryContexts = app(CurrentStudentMembership::class)->assessmentEntryContexts(
-            $studentIds, $member->year_id, $target->room_id);
-        $eligible = array_keys($entryContexts);
-        $placements = DB::table('student_academic_placements')->whereIn('student_id', $eligible)
-            ->where('year_id', $member->year_id)->where('class_id', $member->class_id)->get()->groupBy('student_id');
-        $originals = Exam_result2::whereIn('exam_id', $members->pluck('exam_id'))->whereIn('user_id', $eligible)->get();
-        $visits = new AcademicVisitReadContext($originals);
+        return $valid;
+    }
+
+    public function projectMapped(Exams2 $target, $member, bool $valid, $definitions, array $entryContexts, $placements, $originals, AcademicVisitReadContext $visits, $roomNames): array
+    {
+        $answer = [];
         $results = $originals->groupBy('user_id');
-        $roomNames = DB::table('rooms')->whereIn('id', $members->pluck('room_id'))->pluck('name', 'id');
-        foreach ($eligible as $studentId) {
+        foreach (array_keys($entryContexts) as $studentId) {
             $state = ['state' => 'missing', 'value' => null, 'identity' => $member->identity];
             $history = $placements->get($studentId, collect());
             $current = $entryContexts[$studentId] ?? null;
@@ -144,9 +155,14 @@ class AssessmentContinuityService
         $year=\App\Room::whereKey($exam->room_id)->value('year_id');
         if (!\App\Year::whereKey($year)->where('current_year',1)->exists()) return [];
         $contexts=app(CurrentStudentMembership::class)->assessmentEntryContexts($studentIds,$year,$exam->room_id);
-        $answer=[];
         $originals=Exam_result2::where('exam_id',$exam->id)->whereIn('user_id',array_keys($contexts))->get();
         $visits=new AcademicVisitReadContext($originals, [$exam->room_id]);
+        return $this->projectOriginal($exam, $originals, $visits);
+    }
+
+    public function projectOriginal(Exams2 $exam, $originals, AcademicVisitReadContext $visits): array
+    {
+        $answer=[];
         foreach ($originals->groupBy('user_id') as $id=>$rows) {
             $row=$rows->first();$state=$visits->resultState($row);
             if ($state === null || $state === 'current') continue;
