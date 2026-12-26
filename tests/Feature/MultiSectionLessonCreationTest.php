@@ -142,6 +142,35 @@ class MultiSectionLessonCreationTest extends TestCase
         return $warning['token'];
     }
 
+    public function test_shared_timetable_does_not_share_lectures_or_content_links()
+    {
+        DB::table('teachers')->insert(['id'=>103,'active'=>0,'first_name'=>'Colleague']);
+        $userId = DB::table('users')->insertGetId(['name'=>'Colleague','type'=>'1','teacher_id'=>103]);
+        DB::table('lesson_room_teacher_lecture_time')->insert(['teacher_id'=>103,'room_id'=>130,
+            'lesson_id'=>406,'year_id'=>6,'term_id'=>20,'lecture_time_id'=>130,'day_id'=>1]);
+        $other = $this->existing(130,['teacher_id'=>103,'name'=>'Colleague lecture']);
+        $this->get(self::PAGE)->assertOk()->assertSee('class="teacher-lessons-empty"',false)
+            ->assertDontSee('Colleague lecture');
+        $own = $this->existing(130,['name'=>'Own lecture']);
+        $this->existing(130,['name'=>'Inactive lecture','active'=>1]);
+        $this->get(str_replace('/166/', '/103/', self::PAGE))->assertOk()
+            ->assertSee('Own lecture')->assertDontSee('Colleague lecture')->assertDontSee('Inactive lecture')
+            ->assertSee("/book_details/406/166/130/$own",false)->assertSee("/teacher_rooms2/1/166/130/$own",false)
+            ->assertDontSee("/book_details/406/166/130/$other",false)->assertDontSee("/teacher_rooms2/1/166/130/$other",false);
+        $base = '/SMARMANger/teachers2/teacher_lessons/';
+        $query = '?room_id=130&lesson_id=406&teacher_id=103';
+        foreach (['search_lecture'.$query.'&search=lecture','search_lecturetime'.$query.'&date=2026-12-04'] as $path) {
+            $this->getJson($base.$path)->assertOk()->assertJsonCount(1)->assertJsonFragment(['id'=>$own]);
+        }
+        $this->get("/SMARMANger/dashboard/teacher/lessons/book_details/406/166/130/$other")->assertStatus(403);
+        $this->get("/SMARMANger/dashboard/teacher/lessons/book_details/406/103/130/$other")->assertStatus(403);
+        $this->get("/SMARMANger/dashboard/teacher/teacher_rooms2/1/166/130/$other")->assertStatus(403);
+        $this->assertSame($own,app(\App\Services\LessonContentAccess::class)->teacherLecture($own)->id);
+        $this->actingAs(User::findOrFail($userId));
+        $this->get(self::PAGE)->assertOk()->assertSee('Colleague lecture')->assertDontSee('Own lecture');
+        $this->assertSame($other,app(\App\Services\LessonContentAccess::class)->teacherLecture($other)->id);
+    }
+
     public function test_off_uses_existing_form_and_single_create_and_rejects_bulk_fields()
     {
         config(['multi_section_lessons.enabled'=>false]);

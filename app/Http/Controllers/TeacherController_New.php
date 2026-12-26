@@ -1528,7 +1528,7 @@ class TeacherController_New extends Controller
         $terms = Term_year::where('current_term', '1')->where('year_id', $year->id)->first();
         $teacher = Teacher::find($teacher_id);
         $lesson = Lesson::find($lesson_id);
-        $lectures = Lecture::with('teacher')->where('active', 0)->whereHas('term_years', function ($q) use ($year) {
+        $lectures = Lecture::with('teacher')->where('teacher_id', $teacher_id)->where('active', 0)->whereHas('term_years', function ($q) use ($year) {
         $q->where('year_id', $year->id);
               })->where('lesson_id', $lesson->id)->where('room_id', $room_id)->get();
         $class = Room::find($room_id)->classes;
@@ -1550,9 +1550,13 @@ class TeacherController_New extends Controller
     {
         [$year] = $this->requireCurrentTeacherAssignment($request->room_id);
         $lectures = Lecture::with('teacher')
+        ->where('teacher_id', Auth::user()->teacher_id)
         ->where('active', 0)
         ->where('year_id', $year->id)
         ->whereIn('lesson_id', app(\App\Services\CurrentTeacherAssignments::class)->schedule(Auth::user()->teacher_id, $request->room_id)->select('lesson_room_teacher_lecture_time.lesson_id'))
+        ->when($request->has('lesson_id'), function ($query) use ($request) {
+            $query->where('lesson_id', $request->lesson_id);
+        })
         ->where('room_id', $request->room_id)
         ->where('name', 'LIKE','%'. $request->search .'%')
         ->get();
@@ -1567,6 +1571,7 @@ class TeacherController_New extends Controller
             $request->date = "";
         }
         $lectures = Lecture::with('teacher')
+        ->where('teacher_id', Auth::user()->teacher_id)
         ->where('active', 0)
         ->where('year_id', $year->id)
         ->where('lesson_id',$request->lesson_id)
@@ -2528,7 +2533,7 @@ class TeacherController_New extends Controller
                 $bookItems = collect($legacyBooks);
             }
         }
-        $lectures = Lecture::with('teacher')->where('active', 0)->whereHas('term_years', function ($q) use ($year) {
+        $lectures = Lecture::with('teacher')->where('teacher_id', $teacher_id)->where('active', 0)->whereHas('term_years', function ($q) use ($year) {
         $q->where('year_id', $year->id);
               })->where('lesson_id', $lesson->id)->where('room_id', $room_id)->get();
         $class = Room::find($room_id)->classes;

@@ -615,6 +615,38 @@
         box-shadow: 0 24px 60px rgba(36, 30, 62, 0.16);
     }
 
+    #user_name_modal #dvContainer .form-group { height: auto !important; overflow-wrap: anywhere; }
+    #user_name_modal .modal-footer {
+        direction: rtl;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: flex-start;
+        gap: 8px;
+    }
+    #user_name_modal .modal-footer .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        margin: 0;
+        padding: .65rem .85rem;
+        min-height: 44px;
+        border-radius: 12px;
+        font-size: 14px;
+        font-weight: 700;
+        white-space: normal;
+    }
+    #user_name_modal [data-account-print] {
+        color: #fff;
+        background: #28466a;
+        border-color: #28466a;
+    }
+    #user_name_modal [data-account-print]:hover { background: #193553; }
+    #user_name_modal [data-account-feedback]:empty { display: none; }
+    @media (max-width: 767px) {
+        #user_name_modal .modal-footer .btn { flex: 1 1 40%; min-width: 0; }
+        #user_name_modal .modal-footer button { flex-basis: 100%; }
+    }
     .student-index-v2 .modal-header,
     .student-index-v2 .modal-footer {
         border-color: rgba(91, 75, 138, 0.12);
@@ -798,7 +830,8 @@ $about = \App\Other::find(1);
 </div>
 
 
-<div class="modal fade" id="user_name_modal" tabindex="-1" role="dialog" aria-labelledby="exampleModalLabel"
+@can('Account_Information_student')
+<div class="modal fade" id="user_name_modal" tabindex="-1" role="dialog" aria-label="بيانات حساب الطالب"
     style="display: none; padding-right: 17px;">
     <div class="modal-dialog modal-lg" role="document">
         <div class="modal-content">
@@ -834,14 +867,20 @@ $about = \App\Other::find(1);
                     </div>
                 </div>
             </div>
-            <div class="modal-footer" style="direction: rtl;justify-content: right;">
-                <a class="btn btn-info ml-2" data-dismiss="modal">اغلاق</a>
-                <a class="btn btn-success ml-2" id="screenshot">تنزيل</a>
+            <div class="modal-footer">
+                <a class="btn btn-info" data-dismiss="modal">اغلاق</a>
+                <a class="btn btn-success" id="screenshot">تنزيل</a>
+                <button type="button" class="btn btn-primary" data-account-copy><i class="fa fa-copy" aria-hidden="true"></i> نسخ رسالة بيانات الطالب</button>
+                <button type="button" class="btn" data-account-print><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6 8V3h12v5M6 17H2V8h20v9h-4M6 14h12v7H6zM17 11h2"/></svg> طباعة بطاقة بيانات الطالب</button>
+                <small class="w-100 text-right text-danger" role="status" data-account-feedback></small>
             </div>
         </div>
     </div>
 </div>
 
+
+@include('admin.partials.student_account_card')
+@endcan
 
 {{-- ////////// --}}
 
@@ -2058,7 +2097,7 @@ if($('#hidden_student_phone').val()==1){
 
                  @endcan
                 @can('Account_Information_student')
-                <a class="share_teacher" data-toggle="modal" data-target="#user_name_modal" data-username="${ full.user && full.user.email ? full.user.email : '' }" data-name="${ full.first_name+" "+full.last_name }" data-pass="${ full.user && full.user.view_password ? full.user.view_password : 'غير متوفر' }" > <i class="fa fa-send fa-2x" style="color: #0083FF;font-size: medium"></i> </a>
+                ${studentAccountTrigger(full)}
                    @endcan
 
 
@@ -2234,7 +2273,7 @@ else{
 
                  @endcan
                 @can('Account_Information_student')
-                <a class="share_teacher" data-toggle="modal" data-target="#user_name_modal" data-username="${ full.user && full.user.email ? full.user.email : '' }" data-name="${ full.first_name+" "+full.last_name }" data-pass="${ full.user && full.user.view_password ? full.user.view_password : 'غير متوفر' }" > <i class="fa fa-send fa-2x" style="color: #0083FF;font-size: medium"></i> </a>
+                ${studentAccountTrigger(full)}
                    @endcan
 
                  @can('delete_student')
@@ -2681,11 +2720,19 @@ $.ajax({
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.js"></script>
 <script>
-    $(document).on("click", ".share_teacher", function () {
-        $('#pass_share').text($(this).data("pass") || 'غير متوفر');
-        $('#username_share').text($(this).data("username") || 'غير متوفر');
-        $('#name_share').text($(this).data("name"));
-    });
+    function studentAccountTrigger(student) {
+        const link = document.createElement('a');
+        link.className = 'share_teacher';
+        link.href = '#user_name_modal';
+        link.dataset.toggle = 'modal';
+        link.dataset.target = '#user_name_modal';
+        link.dataset.name = [student.first_name, student.last_name].filter(Boolean).join(' ');
+        link.dataset.username = student.user && student.user.email || '';
+        link.dataset.pass = student.user && student.user.view_password || 'غير متوفر';
+        link.setAttribute('aria-label', 'بيانات حساب الطالب');
+        link.innerHTML = '<i class="fa fa-send fa-2x" style="color:#0083ff;font-size:medium" aria-hidden="true"></i>';
+        return link.outerHTML;
+    }
 
     $(document).on("click", "#screenshot", function () {
         html2canvas(document.querySelector("#dvContainer")).then(canvas => {
