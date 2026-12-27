@@ -16,6 +16,7 @@
     }
     function initialize() {
         document.querySelectorAll('[data-lesson-file-picker]').forEach(function (input) {
+            if (input.multiple && input.closest('.ls-studio [data-formats]') && window.lessonFileTransfers) return;
             input.addEventListener('lessonlimits', function () { validate(input); });
             var field = input.closest('.lc-upload-field');
             var group = input.closest('.Group');

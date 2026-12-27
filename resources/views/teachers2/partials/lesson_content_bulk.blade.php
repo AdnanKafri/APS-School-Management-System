@@ -20,13 +20,13 @@
         <section data-lcb-targets aria-label="{{ __('lesson_content_bulk.target') }}" tabindex="0"></section>
         <button type="button" class="lc-bulk-button" data-lcb-review>{{ __('lesson_content_bulk.review') }}</button>
     </section>
+    <p data-lcb-message role="status" aria-live="polite" tabindex="-1"></p>
     <section data-lcb-reviewed hidden tabindex="-1">
-        <h3>{{ __('lesson_content_bulk.review') }}</h3>
+        <h3>مراجعة النشر</h3>
         <p data-lcb-summary></p>
         <ul data-lcb-result tabindex="0" aria-label="{{ __('lesson_content_bulk.destinations') }}"></ul>
         <button type="button" class="lc-bulk-button" data-lcb-confirm>{{ __('lesson_content_bulk.confirm') }}</button>
     </section>
-    <p data-lcb-message role="status" aria-live="polite"></p>
     <button type="button" class="lc-bulk-button lc-bulk-secondary" data-lcb-status hidden>{{ __('lesson_content_bulk.status') }}</button>
     <button type="button" class="lc-bulk-button lc-bulk-secondary" data-lcb-reload hidden>{{ __('lesson_content_bulk.reload') }}</button>
     <button type="button" class="lc-bulk-button lc-bulk-secondary" data-lcb-restart hidden>{{ __('lesson_content_bulk.restart') }}</button>

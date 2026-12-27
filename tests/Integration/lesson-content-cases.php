@@ -99,6 +99,7 @@ $pdfResponse=$create([$pdf]);$assertStatus($pdfResponse,200,'verified PDF accept
 $pdfId=json_decode($pdfResponse->getContent(),true)['content_id'];$pdfFile=App\LessonContentAttachment::where('content_id',$pdfId)->first();
 $pdfView=$http($accounts[2],'GET','/SMARMANger/lesson-content/attachments/'.$pdfFile->id.'/view');
 $check($pdfView->getStatusCode()===200 && strpos($pdfView->headers->get('Content-Disposition'),'inline;')===0,'PDF view uses private inline response');
+$assertStatus($http($accounts[3],'GET','/SMARMANger/lesson-content/attachments/'.$pdfFile->id.'/view'),403,'foreign section PDF preview denied');
 $textView=$http($accounts[2],'GET',str_replace('/download','/view',$download));
 $check(strpos($textView->headers->get('Content-Disposition'),'attachment;')===0,'plain text cannot execute inline');
 $zipPath=$storage.'/uploads/office-fixture.docx';$zip=new ZipArchive();$zip->open($zipPath,ZipArchive::CREATE);$zip->addFromString('[Content_Types].xml','<Types/>');$zip->addFromString('word/document.xml','<document/>');$zip->close();
@@ -208,9 +209,10 @@ $check(strpos($html,'&lt;script&gt;not HTML&lt;/script&gt;')!==false && strpos($
 $check(strpos($html,'filesteachers/legacy.pdf')!==false && strpos($html,$file->path)===false,'legacy URL retained; private path absent');
 $doc=new DOMDocument();libxml_use_internal_errors(true);$doc->loadHTML('<?xml encoding="utf-8">'.$html);libxml_clear_errors();$xp=new DOMXPath($doc);
 $check($xp->query('//a[@href="#Section2" and @aria-selected="true"]')->length===1,'Files remains default tab');
-$check($xp->query('//div[@id="Section2"]//article[contains(@class,"box")]')->length>=5,'one coherent Student card per group');
-$check($xp->query('//div[@id="Section2"]//details[@class="slc-attachment-file"]/summary/bdi[@dir="auto" and @title]')->length>0,'group filename has native keyboard-accessible full-name disclosure');
-$check($xp->query('//div[@id="Section2"]//article[contains(@class,"box") and contains(concat(" ",normalize-space(@class)," ")," row ")]')->length===0,'private card no longer inherits Bootstrap row gutters');
+$check($xp->query('//div[@id="Section2"]//article[@class="sl-publication"]')->length>=5,'one coherent Student card per group');
+$check($xp->query('//ul[@class="sl-files"]//bdi[@dir="auto"]')->length>0,'full filename visible without disclosure');
+$check($xp->query('//li[@data-kind="pdf"]//a[@class="sl-preview"]')->length>0,'private PDF preview available');
+$check($xp->query('//li[@data-kind=""]//a[@class="sl-preview"]')->length===0,'download-only files have no preview');
 $assertStatus($http($accounts[3],'GET','/SMARMANger/dashboard/student/lesson/lecture/content/409/42/5037'),403,'foreign section lesson route denied');
 $teacherPage=route('dashboard.student.lessons.book_details',[409,166,132,5037],false);
 $teacherResponse=$http($accounts[1],'GET',$teacherPage,[],[],['HTTP_ACCEPT'=>'text/html']);

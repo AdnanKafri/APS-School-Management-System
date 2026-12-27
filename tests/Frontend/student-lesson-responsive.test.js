@@ -16,7 +16,8 @@ const sources = [
     null,
     'public/student/assets/css/demo_1/showcontent_style.css',
     'public/assets/css/lesson-workspace.css',
-    sheet
+    sheet,
+    'public/student/assets/css/lesson-library.css'
 ];
 const markup = role => `<html><body class="${role}-portal-body"><div class="container-scroller">
 <main class="main-panel sp-content-page lc-page lc-lesson-page"><div class="content-wrapper"><div class="container slc-workspace">
@@ -93,8 +94,7 @@ for (const width of [320, 360, 390, 480, 600, 768, 1366, 1920]) {
 }
 assert.equal(computed(one('.box'), 360, false).left, '128px');
 assert.equal(computed(one('.shape'), 390, false).width, '233px');
-assert.equal(computed(one('.slc-attachment-name'), 320)['text-overflow'], 'ellipsis');
-assert.equal(computed(one('.slc-attachment-full'), 320)['overflow-wrap'], 'anywhere');
+assert.match(fs.readFileSync('public/student/assets/css/lesson-library.css','utf8'), /\.sl-info bdi \{[^}]*overflow-wrap:anywhere/);
 const teacher = htmlParser.parseDOM(markup('teacher'));
 for (const selector of ['.main-panel', '.box', '.shape', '.lc-tabs']) {
     const node = cssSelect.selectOne(selector, teacher);

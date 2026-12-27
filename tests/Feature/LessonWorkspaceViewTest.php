@@ -45,7 +45,7 @@ class LessonWorkspaceViewTest extends TestCase
 
     public function test_all_teacher_and_student_panels_have_accessible_tabs_and_empty_states()
     {
-        foreach (['teachers2.teacher_showcontent'=>6,'students.new_lecture_content'=>7] as $view=>$count) {
+        foreach (['teachers2.teacher_showcontent'=>1,'students.new_lecture_content'=>1] as $view=>$count) {
             [$html,$xp]=$this->dom($view,$this->data());
             $tabs=$xp->query('//ul[contains(@class,"lc-tabs")]//a');
             $this->assertCount($count,$tabs);
@@ -112,21 +112,16 @@ class LessonWorkspaceViewTest extends TestCase
                 $data['lecture_others']->push((object)[
                     'upload_request_hash'=>str_repeat('a',64), 'name_addition'=>'عنوان مجموعة '.$i,
                     'note'=>"تعليمات\n<script>plain text</script>", 'addition_link'=>null,
-                    'privateAttachments'=>collect([(object)['id'=>101+$i,'original_name'=>$name]]),
+                    'privateAttachments'=>collect([(object)['id'=>101+$i,'original_name'=>$name,'mime_type'=>'text/plain']]),
                 ]);
             }
             [$html,$xp] = $this->dom('students.new_lecture_content',$data);
-            $this->assertCount($count,$xp->query('//*[@id="Section2"]//article[@class="box"]'));
-            $this->assertCount($count,$xp->query('//details[@class="slc-attachment-file"]/summary'));
-            $this->assertCount($count*2,$xp->query('//*[@id="Section2"]//a[contains(@href,"lesson-content/attachments/")]'));
-            foreach ($xp->query('//details[@class="slc-attachment-file"]') as $details) {
-                $summary = $xp->query('./summary/bdi',$details)->item(0);
-                $full = $xp->query('./bdi[@class="slc-attachment-full"]',$details)->item(0);
-                $this->assertSame($name,$summary->textContent);
-                $this->assertSame($name,$summary->getAttribute('title'));
-                $this->assertSame($name,$full->textContent);
-                $this->assertSame('auto',$summary->getAttribute('dir'));
-                $this->assertSame('auto',$full->getAttribute('dir'));
+            $this->assertCount($count,$xp->query('//*[@id="Section2"]//article[@class="sl-publication"]'));
+            $this->assertCount($count,$xp->query('//a[@class="sl-download" and @download]'));
+            $this->assertCount(0,$xp->query('//a[@class="sl-preview"] | //details | //video | //audio | //iframe'));
+            foreach ($xp->query('//ul[@class="sl-files"]//bdi') as $filename) {
+                $this->assertSame($name,$filename->textContent);
+                $this->assertSame('auto',$filename->getAttribute('dir'));
             }
             if ($count) {
                 $this->assertStringContainsString('&lt;ملف&gt;',$html);
@@ -134,6 +129,28 @@ class LessonWorkspaceViewTest extends TestCase
                 $this->assertStringNotContainsString('<script>plain text</script>',$html);
             }
         }
+    }
+
+    public function test_student_preview_uses_only_allowed_private_formats()
+    {
+        $feature = $this->getMockBuilder(\App\Services\LessonContentFeature::class)->onlyMethods(['enabled'])->getMock();
+        $feature->method('enabled')->willReturn(true);
+        $this->app->instance(\App\Services\LessonContentFeature::class, $feature);
+        $data=$this->data();
+        $files=collect();
+        foreach (['photo.png'=>'image/png','lesson.pdf'=>'application/pdf','sound.mp3'=>'audio/mpeg',
+                  'movie.mp4'=>'video/mp4','activity.html'=>'text/html','bad.svg'=>'image/svg+xml',
+                  'fake.html'=>'image/png','notes.docx'=>'application/zip'] as $name=>$mime) {
+            $files->push((object)['id'=>100+$files->count(),'original_name'=>$name,'mime_type'=>$mime,'size_bytes'=>1000]);
+        }
+        $data['lecture_others']->push((object)['name_addition'=>'Files','upload_request_hash'=>'group','note'=>null,
+            'addition_link'=>null,'privateAttachments'=>$files]);
+        [$html,$xp]=$this->dom('students.new_lecture_content',$data);
+        $this->assertCount(4,$xp->query('//a[@class="sl-preview" and contains(@href,"/view")]'));
+        $this->assertCount(8,$xp->query('//a[@class="sl-download" and contains(@href,"/download")]'));
+        $this->assertCount(1,$xp->query('//ul[@class="sl-files"]//img[@loading="lazy"]'));
+        $this->assertCount(0,$xp->query('//li[@data-kind=""]//a[@class="sl-preview"]'));
+        $this->assertCount(0,$xp->query('//*[@id="Section1" or @id="Section3" or @id="demoModal4"]'));
     }
 
     public function test_teacher_breadcrumbs_inherit_the_mark_room_design_without_workspace_overrides()
@@ -162,8 +179,8 @@ class LessonWorkspaceViewTest extends TestCase
         [$html,$xp]=$this->dom('teachers2.teacher_showcontent',$data);
         $this->assertStringContainsString('original/one.pdf',$html);
         $this->assertStringContainsString('https://example.test/two',$html);
-        $this->assertStringContainsString('original/audio.mp3',$html);
-        $this->assertStringContainsString('original/video.mp4',$html);
+        $this->assertStringNotContainsString('original/audio.mp3',$html);
+        $this->assertStringNotContainsString('original/video.mp4',$html);
         $this->assertStringContainsString('&lt;اختبار&gt;',$html);
         $this->assertLessThan(strpos($html,'Second file'),strpos($html,'ملف عربي طويل'));
         $this->assertCount(2,$xp->query('//*[@id="Section1"]//*[contains(concat(" ",normalize-space(@class)," ")," card12 ")]'));
@@ -173,7 +190,8 @@ class LessonWorkspaceViewTest extends TestCase
         $data['lecture_audios']=collect([(object)['audio_file'=>'original/audio.mp3','audio_link'=>null,'name_audio'=>'Audio','type_voice'=>'file']]);
         $data['lecture_videos']=collect([(object)['video'=>'original/video.mp4','video_link'=>null,'name_video'=>'Video','type_video'=>'file']]);
         [$html]=$this->dom('students.new_lecture_content',$data);
-        foreach (['https://example.test/book','original/one.pdf','original/audio.mp3','original/video.mp4'] as $url) $this->assertStringContainsString($url,$html);
+        $this->assertStringContainsString('original/one.pdf',$html);
+        foreach (['https://example.test/book','original/audio.mp3','original/video.mp4'] as $url) $this->assertStringNotContainsString($url,$html);
     }
 
     public function test_teacher_lesson_empty_state_is_contained_and_absent_from_populated_lists()
@@ -205,7 +223,7 @@ class LessonWorkspaceViewTest extends TestCase
             foreach ([0, 1, 3] as $files) {
                 $content = (object)['id'=>123, 'name_addition'=>'Content title', 'note'=>'Plain note',
                     'addition_link'=>'https://example.test/content', 'upload_revision'=>2, 'privateAttachments'=>collect()];
-                for ($i=0; $i<$files; $i++) $content->privateAttachments->push((object)['id'=>100+$i,'original_name'=>'file.pdf']);
+                for ($i=0; $i<$files; $i++) $content->privateAttachments->push((object)['id'=>100+$i,'original_name'=>'file.pdf','mime_type'=>'application/pdf','size_bytes'=>121]);
                 [$html,$xp] = $this->dom('teachers2.partials.private_lesson_content', ['content'=>$content,'canManageLessonContent'=>$allowed]);
                 $this->assertCount($allowed ? 1 : 0, $xp->query('//details[@class="lc-content-edit"]/summary'));
                 $this->assertCount($files, $xp->query('//ul[@class="lc-attachment-list"]//a'));
@@ -226,14 +244,15 @@ class LessonWorkspaceViewTest extends TestCase
         $data=$this->data(); $data['lecture_id']=$data['lecture'];
         [$html,$xp]=$this->dom('teachers2.teacher_addcontent',$data);
         $forms=$xp->query('//form[contains(@class,"lc-entry-form")]');
-        $this->assertCount(4,$forms);
+        $this->assertCount(1,$forms);
         foreach ($forms as $form) {
             $this->assertSame(route('dashboard.store_items'),$form->getAttribute('action'));
             $this->assertSame('post',$form->getAttribute('method'));
             $this->assertSame('multipart/form-data',$form->getAttribute('enctype'));
             foreach (['_token','teacher_id','lesson_id','class_id','room_id','lecture_id','type'] as $name) $this->assertCount(1,$xp->query('.//input[@name="'.$name.'"]',$form));
         }
-        foreach (['addition','audio_file','video_in','test'] as $name) $this->assertCount(1,$xp->query('//input[@type="file" and @name="'.$name.'"]'));
+        $this->assertCount(1,$xp->query('//input[@type="file" and @name="addition"]'));
+        $this->assertCount(1,$xp->query('//*[@class="tab-pane active ls-studio"]'));
         $data['lesson_id']=409; $data['class']=(object)['id'=>2]; $data['lectures']=collect();
         [$html,$xp]=$this->dom('teachers2.teacher_lessons',$data);
         foreach (['demoModal4','demoModal'] as $id) {

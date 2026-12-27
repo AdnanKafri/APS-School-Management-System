@@ -151,10 +151,12 @@ a:hover {
     </style>
     <link rel="stylesheet" href="{{ asset('assets/css/lesson-workspace.css') }}?v=20261106-layout2">
     <link rel="stylesheet" href="{{ asset('teachers_2/assets/css/lesson-content-management.css') }}?v=20261114">
+    <link rel="stylesheet" href="{{ asset('teachers_2/assets/css/lesson-studio.css') }}?v=1">
 @endsection
 
 
 @section('content')
+@php($showOtherLessonTabs = false)
 
 
 
@@ -183,10 +185,19 @@ a:hover {
 
 
                         <div class="tab" role="tabpanel" style="direction: rtl;">
-                            <!-- Nav tabs -->
-                            <ul class="nav nav-tabs lc-tabs" role="tablist">
-                                <li role="presentation" class="active"><a href="#Section1" aria-controls="files"
+                            <header class="ls-heading" dir="rtl">
+    <div><small>مكتبة الملفات</small><h2>{{ $lecture->name }}</h2></div>
+    <span>عدد المنشورات: {{ count($additions) }}</span>
+</header>
+<dialog id="ls-preview" dir="rtl" aria-labelledby="ls-filename">
+    <header><bdi id="ls-filename" dir="auto"></bdi><button type="button" aria-label="إغلاق المعاينة" autofocus>×</button></header>
+    <div role="status"></div><section></section>
+    <footer><a download>تنزيل الملف</a><a data-open-pdf hidden target="_blank" rel="noopener">فتح المستند في نافذة مستقلة</a></footer>
+</dialog>
+                            <ul class="nav nav-tabs lc-tabs" @unless($showOtherLessonTabs) hidden @endunless role="tablist">
+                                <li role="presentation" class="active"><a href="#Section1" aria-controls="Section1"
                                         role="tab" data-toggle="tab">الملفات</a></li>
+@if ($showOtherLessonTabs)
                                 <li role="presentation"><a href="#Section2" aria-controls="exams" role="tab"
                                         data-toggle="tab">الاختبارات</a></li>
                                 <li role="presentation"><a href="#Section3" aria-controls="audio" role="tab"
@@ -197,14 +208,14 @@ a:hover {
                                         data-toggle="tab">الوظائف</a></li>
                                    
                                 <li role="presentation"><a href="#Section6" role="tab" data-toggle="tab">ملفات الإشراف</a></li>
+@endif
                             </ul>
                             <!-- Tab panes -->
                             <div class="tab-content tabs">
-                                <div role="tabpanel" class="tab-pane active" id="Section1">
+                                <div role="region" aria-label="الملفات" class="tab-pane active ls-studio" id="Section1">
                                           @if (empty($additions) || count($additions) === 0)
                                               <p class="lc-empty" role="status">لا يوجد محتوى في هذا القسم حالياً.</p>
                                           @endif
-                                    <h3 style="text-align: center;padding-bottom: 20px;">الملفات </h3>
                                     <div class="container">
                                         <div class="row" style="justify-content: center;">
                                             @foreach ($additions as $item4)
@@ -247,8 +258,10 @@ a:hover {
                                                                 <img src="{{ asset('teachers/photo/pdf1.png') }}">
                                                             @elseif ($item4->extension == 'pptx')
                                                                 <img src="{{ asset('teachers/photo/powerpoint.png') }}">
+                                                            @elseif (in_array(strtolower(pathinfo($item4->addition, PATHINFO_EXTENSION)), ['jpg','jpeg','png','webp','gif'], true))
+                                                                <img loading="lazy" alt="" src="{{ asset('storage/' . $item4->addition) }}">
                                                             @else
-                                                                <img src="{{ asset('storage/' . $item4->addition) }}" style="height: 207px;">
+                                                                <span class="ls-icon">{{ strtoupper($item4->extension ?: 'ملف') }}</span>
                                                             @endif
                                                             <br>
                                                             <div class="row ">
@@ -277,8 +290,8 @@ a:hover {
                                                                         style="height: 30px;width:30px" title=" حذف الملف ">
                                                                 </a>
 
-                                                                <a href="{{ asset('storage/' . $item4->addition) }}"
-                                                                    target="_blank"
+                                                                <a href="{{ asset('storage/' . $item4->addition) }}" download
+                                                                    target="_blank" rel="noopener"
                                                                     style="justify-content: left; float: left; text-align: left;">
                                                                     <img title=" تنزيل الملف "
                                                                         src=" {{ asset('teachers/icons/icons8-download.gif') }}"
@@ -299,6 +312,7 @@ a:hover {
 
                                     </div>
                                 </div>
+@if ($showOtherLessonTabs)
                                 <div role="tabpanel" class="tab-pane fade" id="Section2">
                                           @if (empty($quizes1) || count($quizes1) === 0)
                                               <p class="lc-empty" role="status">لا يوجد محتوى في هذا القسم حالياً.</p>
@@ -865,6 +879,7 @@ a:hover {
 
                                     </div>
                                 </div>
+@endif
 
                             </div>
                         </div>
@@ -902,8 +917,9 @@ a:hover {
 @endsection
 
 @section('js')
-<script src="{{ asset('teachers_2/assets/js/lesson-content-management.js') }}?v=20261106"></script>
-<script src="{{ asset('assets/js/lesson-workspace.js') }}?v=20261106"></script>
+<script defer src="{{ asset('teachers_2/assets/js/lesson-studio.js') }}?v=1"></script>
+<script src="{{ asset('teachers_2/assets/js/lesson-content-management.js') }}?v=20261227"></script>
+<script src="{{ asset('assets/js/lesson-workspace.js') }}?v=20261227"></script>
 
 <script>
         $(document).on('click', '.three', function(e) {

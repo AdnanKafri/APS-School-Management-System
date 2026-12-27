@@ -20,7 +20,7 @@
     const file = form.querySelector('[data-lesson-file-picker]');
     const csrf = form.querySelector('[name="_token"]').value;
     const recoveryKey = 'lesson-file-bulk:' + location.pathname;
-    const files = window.lessonFileTransfers(file,panel,csrf);
+    const files = form.lessonQueue;
     let preview = null, prepared = null, stale = false;
     let catalog = null, busy = false, frozen = false, approval = null, operation = form.elements.upload_token.value;
     let chosen = new Set(), overrides = new Map(), creations = new Set(), complete = false, canEdit = false;
@@ -43,6 +43,10 @@
         syncLimits();
     }
     const say = text => { message.textContent = text || ''; };
+    const focusStage = el => {
+        el.focus({preventScroll:true});
+        el.scrollIntoView({block:'start'});
+    };
     function remember(pending) {
         try {
             if (pending) sessionStorage.setItem(recoveryKey, operation);
@@ -81,6 +85,8 @@
 
     function setFrozen(value) {
         frozen = value;
+        form.classList.toggle('ls-review',value);
+        if (!value) form.classList.remove('ls-progress');
         [file, form.elements.name_addition, form.elements.note, form.elements.addition_link]
             .filter(Boolean).forEach(input => { input.disabled = value; });
         form.querySelectorAll('.lc-file-selection__remove').forEach(button => { button.disabled = value; });
@@ -164,6 +170,7 @@
             function syncDate() {
                 const creating = creations.has(room.id);
                 const lesson = creating ? catalog.new_lesson : room.lessons.find(item => item.id === current());
+                card.dataset.choice = creating ? 'create' : lesson ? 'ready' : 'missing';
                 create.setAttribute('aria-pressed', String(creating));
                 alternate.hidden = !creating || !room.lessons.length;
                 search.hidden = creating;
@@ -232,28 +239,19 @@
             canEdit = false;
             remember(false);
             preview=null; approval=null; prepared=null;
-            form.reset();
+            status.hidden = restart.hidden = reviewed.hidden = true;
+            form.finishPublication(out.targets?.length);
+            operation = form.elements.upload_token.value;
+            chosen = new Set(catalog ? [catalog.source_room] : []);
+            overrides.clear(); creations.clear();
+            stale=false;
+            setFrozen(false);
             modes.dispatchEvent(new Event('change'));
-            file.value='';
-            file.dispatchEvent(new Event('change',{bubbles:true}));
-            catalog=null; chosen.clear(); overrides.clear(); creations.clear();
-            rooms.replaceChildren(); targets.replaceChildren();
-            reviewed.hidden=true;
-            setFrozen(true);
-            confirm.hidden = true;
-            status.hidden = true;
-            restart.hidden = false;
-            restart.textContent = copy.add_another;
-            const toast = node('b');
-            toast.className = 'lc-bulk-success-toast';
-            const check = node('i', '\u2713');
-            check.className = 'lc-bulk-success-icon';
-            check.setAttribute('aria-hidden', 'true');
-            toast.append(check, document.createTextNode(copy.published));
-            message.replaceChildren(toast);
-            if (out.targets) toast.append(node('small','عدد الشعب: '+out.targets.length));
-            message.setAttribute('tabindex', '-1');
-            message.focus();
+            say('');
+            complete=false;
+            // Newly created lessons change the next review's destination snapshot.
+            catalog=null;
+            setTimeout(load,0);
             return;
         }
         if (!['ready','preview'].includes(out.state)) {
@@ -278,7 +276,8 @@
             return item;
         }));
         say('');
-        reviewed.focus();
+        form.classList.remove('ls-progress');
+        focusStage(reviewed);
     }
 
     function uncertain(error) {
@@ -295,7 +294,10 @@
         }
     }
 
-    panel.addEventListener('toggle', () => { if (panel.open && !catalog) load(); });
+    panel.addEventListener('toggle', () => {
+        if (!panel.open && (frozen || mode() !== 'current')) panel.open = true;
+        if (panel.open && !catalog && !busy) load();
+    });
     modes.addEventListener('change', () => {
         if (mode() === 'all') chosen = new Set(catalog.rooms.map(room => room.id));
         render();
@@ -320,10 +322,10 @@
             }
         }
         if (!form.reportValidity()) return;
-        if (!file.files.length && !form.elements.addition_link.value.trim()) return say('اختر ملفاً أو أدخل رابطاً.');
+        if (!files.selected().length && !form.elements.addition_link.value.trim()) return say('اختر ملفاً أو أدخل رابطاً.');
         const body = new FormData(form);
         body.delete('attachments[]');
-        body.set('attachment_count',file.files.length);
+        body.set('attachment_count',files.selected().length);
         body.set('upload_token',operation);
         body.set('mode',mode());
         body.set('snapshot',catalog.snapshot);
@@ -333,7 +335,7 @@
             else if (overrides.get(id)) body.set('targets['+id+']',overrides.get(id));
         });
         body.set('preview','1');
-        body.set('preview_bytes', Array.from(file.files).reduce((sum, item) => sum + item.size, 0));
+        body.set('preview_bytes', Array.from(files.selected()).reduce((sum, item) => sum + item.size, 0));
         setFrozen(true);
         return run(async ()=>{
             say('جارٍ التحقق من الدروس…');
@@ -344,9 +346,10 @@
             prepared=body;
             preview=JSON.stringify(out.targets);
             canEdit=true;
-            accept({...out,title:form.elements.name_addition.value,attachments:file.files.length});
+            accept({...out,title:form.elements.name_addition.value,attachments:files.selected().length});
         }, error=>{
             setFrozen(false);
+            message.scrollIntoView({block:'center'});
             if (error.status===409) reload.hidden=false;
             if (!error.status) say('تعذر التحقق من الدروس. أعد المحاولة.');
         });
@@ -355,6 +358,8 @@
     function publish(only) {
         if (busy || (!approval && !preview) || complete) return;
         let phase='upload';
+        form.classList.add('ls-progress');
+        focusStage(form.querySelector('.lc-transfer-list:not(:empty)') || message);
         return run(async ()=>{
             if (!approval) {
                 say('جارٍ رفع الملفات…');
@@ -371,7 +376,7 @@
                 phase='seal';
                 const out=await request(panel.dataset.review,body);
                 if (out.state!=='ready') { preview=null; return accept(out); }
-                if (JSON.stringify(out.targets)!==preview || out.attachments!==file.files.length || out.operation!==operation) {
+                if (JSON.stringify(out.targets)!==preview || out.attachments!==files.selected().length || out.operation!==operation) {
                     preview=null;
                     accept(out);
                     say('تحقق من الاختيار مجدداً قبل التأكيد.');
@@ -386,6 +391,7 @@
             say(copy.saving);
             accept(await request(panel.dataset.publish,{operation,confirmation:approval,confirmed:true},true));
         },error=>{
+            message.scrollIntoView({block:'center'});
             if (phase==='upload') { say('لم يتم النشر. تعذر رفع الملفات. أعد المحاولة.'); return; }
             if (phase==='seal' && error.status && error.status<500) {
                 remember(false);
@@ -407,7 +413,7 @@
             }
         });
     }
-    file.addEventListener('change',update);
+    file.addEventListener('lc-queue',update);
     file.addEventListener('lc-remove',()=>{
         if (preview && canEdit && !busy && !approval) restart.click();
     });
@@ -439,7 +445,7 @@
             setFrozen(false);
             say('');
             if (stale || !catalog) { stale=false; load(); }
-            rooms.querySelector('input:checked')?.focus();
+            focusStage(modes.querySelector('input:checked'));
             return;
         }
         remember(false);
@@ -456,4 +462,6 @@
         }
     } catch (_) { /* Storage may be disabled by browser policy. */ }
     update();
+    panel.open = true;
+    if (!catalog) load();
 })();

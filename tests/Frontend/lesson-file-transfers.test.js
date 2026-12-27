@@ -7,7 +7,7 @@ class Element {
     replaceChildren(...children) { this.children=children; }
     setAttribute(k,v) { this[k]=v; }
     addEventListener(key,f) { this.events[key]=f; }
-    dispatchEvent(e) { this.events[e.type](); }
+    dispatchEvent(e) { this.events[e.type]?.(); }
     setCustomValidity(v) { this.validationMessage=v; }
 }
 const input=new Element(), drop=new Element(), panel=new Element(), windowStub=new Element();
@@ -49,7 +49,20 @@ const remove=index=>buttons(index)[1].onclick();
     select('invalid.exe');
     assert.ok(files.rejected());
     remove(0);
-    assert.equal(input.files.length,0);
+    assert.equal(files.selected().length,0);
+    select('a.txt');
+    select();
+    select('a.txt','b.txt');
+    assert.equal(files.selected().length,2);
+    input.files=[{name:'a.txt',size:45,lastModified:1}];
+    input.dispatchEvent({type:'change'});
+    assert.equal(files.selected().length,3);
+    input.dataset.maxTotalBytes=100;
+    input.dataset.totalError='total';
+    input.dispatchEvent({type:'lessonlimits'});
+    assert.equal(input.validationMessage,'total');
+    delete input.dataset.maxTotalBytes;
+    files.clear();
     select('one.txt','bad1.txt','bad2.txt','two.txt');
     assert.equal(sent.length,0);
     input.disabled=true;

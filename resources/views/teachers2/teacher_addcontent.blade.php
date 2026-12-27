@@ -30,14 +30,16 @@
       }
     </style>
     <link rel="stylesheet" href="{{ asset('assets/css/lesson-workspace.css') }}?v=20261106-layout2">
-    <link rel="stylesheet" href="{{ asset('teachers_2/assets/css/lesson-upload-selection.css') }}?v=20261106">
-    @if (app(\App\Services\LessonContentBulkPublishing::class)->ready())
-        <link rel="stylesheet" href="{{ asset('teachers_2/assets/css/lesson-content-bulk.css') }}?v=20261215b">
+    <link rel="stylesheet" href="{{ asset('teachers_2/assets/css/lesson-upload-selection.css') }}?v=20261227">
+    @if (app(\App\Services\LessonContentFeature::class)->enabled())
+        <link rel="stylesheet" href="{{ asset('teachers_2/assets/css/lesson-content-bulk.css') }}?v=20261227">
     @endif
+    <link rel="stylesheet" href="{{ asset('teachers_2/assets/css/lesson-studio.css') }}?v=1">
 @endsection
 
 
 @section('content')
+@php($showOtherLessonTabs = false)
 @php($privateLessonContent = app(\App\Services\LessonContentFeature::class)->enabled())
 @php($bulkLessonContent = $privateLessonContent && app(\App\Services\LessonContentBulkPublishing::class)->ready())
 @php($lessonUploadLimits = app(\App\Services\LessonContentLimits::class)->values())
@@ -90,13 +92,18 @@
                 <input type="hidden" value="6" id="tab3" name="type">
                 <input type="hidden" value="7" id="tab4" name="type">
                 <input type="hidden" value="4" id="tab5" name="type"-->
-                    <!-- Nav tabs -->
-                    <ul class="nav nav-tabs lc-tabs" role="tablist">
+                    <header class="ls-heading" dir="rtl">
+    <div><small>إضافة محتوى</small><h2>{{ $lecture_id->name }}</h2></div>
+    <span>{{ $room1->name }}</span>
+</header>
+<div id="ls-success" role="status" hidden></div>
+                    <ul class="nav nav-tabs lc-tabs" @unless($showOtherLessonTabs) hidden @endunless role="tablist">
                         <li role="presentation" class="active">
 
                             <a href="#Section1"  role="tab" data-toggle="tab">اضافة ملف</a>
 
                         </li>
+@if ($showOtherLessonTabs)
                         <li role="presentation">
 
                             <a href="#Section2"  role="tab" data-toggle="tab">اضافة اختبار</a>
@@ -117,10 +124,11 @@
                             <a href="#Section5"  role="tab" data-toggle="tab">اضافة وظيفة</a>
 
                         </li>
+@endif
                     </ul>
                     <!-- Tab panes -->
                     <div class="tab-content tabs">
-                        <div role="tabpanel" class="tab-pane active" id="Section1">
+                        <div role="region" aria-label="الملفات" class="tab-pane active ls-studio" id="Section1">
 
                             <form class="lc-entry-form" action="{{ route('dashboard.store_items') }}" method="post" enctype="multipart/form-data" @if ($privateLessonContent) data-lesson-manage @endif>
                                 @csrf
@@ -134,14 +142,14 @@
                                     <input type="hidden" name="upload_token" value="{{ old('upload_token', (string)\Illuminate\Support\Str::uuid()) }}">
                                     <input type="hidden" name="attachment_count" value="">
                                 @endif
-                            <div class="container">
+                            <div class="container" @if ($privateLessonContent) data-formats="{{ implode(',',array_keys(app(\App\Services\LessonContentFileTypes::class)->formats())) }}" @endif>
                                <div class="row">
                                  <!--start card-->
                                  <div class="col-md-6 newrow">
                                   <div class="card13">
                                      <span style="color: #444bba;text-align: center;"></span>
                                     <div class="Group" style="justify-content: right;">
-                                       <label for="lc-name_addition">اسم الملف</label><input id="lc-name_addition" name="name_addition" type="text" class="form-control" placeholder="ادخل اسم الملف " @if ($privateLessonContent) maxlength="500" value="{{ old('name_addition') }}" @endif>
+                                       <label for="lc-name_addition">عنوان المحتوى</label><input id="lc-name_addition" name="name_addition" type="text" class="form-control" placeholder="مثال: تدريبات الدرس" @if ($privateLessonContent) maxlength="500" value="{{ old('name_addition') }}" @endif>
                                     </div>
                                   </div>
 
@@ -151,7 +159,7 @@
                                   <div class="card13">
                                      <span style="color: #444bba;text-align: center;"></span>
                                     <div class="Group" style="justify-content: right;">
-                                       <label for="lc-addition_link">اضافة رابط خارجي</label><input id="lc-addition_link" name="addition_link" inputmode="url" dir="ltr" type="text" class="form-control" placeholder="اضافة رابط خارجي" @if ($privateLessonContent) maxlength="2048" value="{{ old('addition_link') }}" @endif>
+                                       <label for="lc-addition_link">رابط خارجي (اختياري)</label><input id="lc-addition_link" name="addition_link" inputmode="url" dir="ltr" type="text" class="form-control" placeholder="https://…" @if ($privateLessonContent) maxlength="2048" value="{{ old('addition_link') }}" @endif>
                                     </div>
                                   </div>
 
@@ -161,7 +169,7 @@
                                     <div class="card13">
                                         <span style="color: #444bba;text-align: center;"></span>
                                           <div class="Group" style="justify-content: right;">
-                                             <label style="text-align: right;">تحميل ملف</label>
+                                             <label style="text-align: right;">ملفات الدرس</label>
                                              <label for="lc-addition" class="drop-container">
                                                 <span class="drop-title">
                                                    <br>
@@ -186,7 +194,7 @@
                                 @if ($privateLessonContent)
                                     <div class="newrow lc-upload-field">
                                         <label for="lc-content-note">ملاحظات للطلاب (اختياري)</label>
-                                          <textarea class="form-control" id="lc-content-note" name="note" rows="5" maxlength="2000" aria-describedby="lc-content-note-help">{{ old('note') }}</textarea>
+                                          <textarea class="form-control" id="lc-content-note" name="note" rows="3" maxlength="2000" aria-describedby="lc-content-note-help">{{ old('note') }}</textarea>
                                           <small id="lc-content-note-help">2000 حرف كحد أقصى. تظهر الملاحظات للطلاب المصرح لهم.</small>
                                     </div>
                                 @endif
@@ -196,17 +204,7 @@
                                @endif
                               <div class="row lc-form-actions" style="justify-content: center;padding-top: 20px;">
                                  <div class="col-md-2">
-                                  <button class="btn" type="submit">
-                                    <strong>حفظ </strong>
-                                    <div id="container-stars">
-                                      <div id="stars"></div>
-                                    </div>
-
-                                    <div id="glow">
-                                      <div class="circle"></div>
-                                      <div class="circle"></div>
-                                    </div>
-                                  </button>
+                                  <button class="btn" type="submit">نشر في هذه الشعبة</button>
 
                                  </div>
 
@@ -214,6 +212,7 @@
                             </div>
                             </form>
                         </div>
+@if ($showOtherLessonTabs)
                         <div role="tabpanel" class="tab-pane fade" id="Section2">
 
                              <div class="container" style="justify-content: center;">
@@ -496,6 +495,7 @@
                         </form>
                     </div>
 
+@endif
                     </div>
                 </div><!--end tab-->
 
@@ -511,11 +511,14 @@
 
 @endsection
 @section('js')
-<script src="{{ asset('teachers_2/assets/js/lesson-upload-selection.js') }}?v=20261216"></script>
-<script src="{{ asset('teachers_2/assets/js/lesson-content-management.js') }}?v=20261106"></script>
-@if (app(\App\Services\LessonContentBulkPublishing::class)->ready())
-    <script defer src="{{ asset('teachers_2/assets/js/lesson-file-transfers.js') }}?v=20261215b"></script>
-    <script defer src="{{ asset('teachers_2/assets/js/lesson-content-bulk.js') }}?v=20261216"></script>
+<script src="{{ asset('teachers_2/assets/js/lesson-upload-selection.js') }}?v=20261227"></script>
+<script src="{{ asset('teachers_2/assets/js/lesson-content-management.js') }}?v=20261227"></script>
+@if (app(\App\Services\LessonContentFeature::class)->enabled())
+    <script defer src="{{ asset('teachers_2/assets/js/lesson-file-transfers.js') }}?v=20261227"></script>
+    <script defer src="{{ asset('teachers_2/assets/js/lesson-studio.js') }}?v=1"></script>
+    @if (app(\App\Services\LessonContentBulkPublishing::class)->ready())
+    <script defer src="{{ asset('teachers_2/assets/js/lesson-content-bulk.js') }}?v=20261227"></script>
+    @endif
 @endif
 <script src="{{ asset('assets/js/lesson-workspace.js') }}?v=20261106-selection"></script>
 

@@ -7,7 +7,7 @@ window.lessonFileTransfers = function (input, panel, csrf) {
     input.closest('.lc-upload-field').after(list);
     const heading = drop.querySelector('.drop-title');
     const formats = new Set(panel.dataset.formats.split(','));
-    let active = false, replacing = false, retry, items = [];
+    let active = false, retry, items = [], clearButton;
     function make(tag, text, parent) {
         const el = document.createElement(tag);
         el.textContent = text;
@@ -21,49 +21,54 @@ window.lessonFileTransfers = function (input, panel, csrf) {
             invalid:'تحقق من حجم الملفات وعددها', uploading:'جارٍ رفع الملفات…', failed:'راجع الملفات التي لم تُرفع',
             completed:'اكتمل الرفع، جارٍ التحقق…'}[state];
     }
-    function assign(files) {
-        if (input.disabled || active) return;
-        const dt = new DataTransfer();
-        files.forEach(f => dt.items.add(f));
-        input.files = dt.files;
-        replacing=true;
-        try { input.dispatchEvent(new Event('change',{bubbles:true})); }
-        finally { replacing=false; }
-    }
+    // Keep File references, not a mutable FileList. Safari need not support DataTransfer.
+    const selected = () => items.map(item => item.file);
     function add(files) {
-        const key = f => JSON.stringify([f.name,f.lastModified,f.size]);
-        const keys = new Set(items.map(x=>key(x.file)));
-        assign(items.map(x=>x.file).concat([...files].filter(f=>!keys.has(key(f)))));
+        if (input.disabled || active || !files.length) return;
+        const key = f => JSON.stringify([f.name,f.lastModified,f.size,f.type]);
+        const seen = new Set(selected().map(key));
+        let repeated = false;
+        for (const file of files) {
+            if (seen.has(key(file))) { repeated = true; continue; }
+            seen.add(key(file));
+            items.push({file});
+        }
+        render();
+        if (repeated) make('p','لم يُضف الملف المكرر مرة أخرى.',list).role='status';
+        input.dispatchEvent(new Event('lc-queue',{bubbles:true}));
     }
     drop.addEventListener('dragover', e=>{ e.preventDefault(); if (!input.disabled) paint('drag'); });
     drop.addEventListener('dragleave', ()=>paint(items.length?'selected':'idle'));
-    drop.addEventListener('drop', e=>{ e.preventDefault(); if (typeof DataTransfer==='function') add(e.dataTransfer.files); });
+    drop.addEventListener('drop', e=>{ e.preventDefault(); add(e.dataTransfer.files); });
     input.addEventListener('change',()=>{
-        if (!replacing && input.files.length && items.length && typeof DataTransfer==='function') {
-            add(input.files);
-            return;
-        }
-        render();
+        add(Array.from(input.files));
+        input.value='';
     });
-    function removeItem(item) {
+    input.addEventListener('lessonlimits',render);
+    function removeItems(removing) {
         if (active || (input.disabled && !editable)) return;
         input.dispatchEvent(new Event('lc-remove'));
         if (input.disabled) return;
-        if (item.slot) {
+        for (const item of removing) {
+            if (!item.slot) continue;
             // Best effort on lost acknowledgements; the signed expiry sweep is the fallback.
             fetch(panel.dataset.release,{method:'POST',credentials:'same-origin',redirect:'error',
                 headers:{Accept:'application/json','Content-Type':'application/json','X-CSRF-TOKEN':csrf},
                 body:JSON.stringify({upload_token:item.operation,slot:item.slot,name:item.file.name})
             }).catch(()=>{});
         }
-        if (typeof DataTransfer==='function') assign(items.filter(other=>other!==item).map(x=>x.file));
-        else if (items.length===1) { input.value=''; input.dispatchEvent(new Event('change',{bubbles:true})); }
+        items=items.filter(other=>!removing.includes(other));
+        render();
+        input.dispatchEvent(new Event('lc-queue',{bubbles:true}));
     }
     function render() {
         urls.splice(0).forEach(url=>URL.revokeObjectURL(url));
         list.replaceChildren();
-        const previous = items;
-        items = [...input.files].map(file=>previous.find(i=>i.file===file) || {file});
+        const limits=input.dataset;
+        const total=items.reduce((sum,item)=>sum+item.file.size,0);
+        if (form.elements.attachment_count) form.elements.attachment_count.value=items.length;
+        input.setCustomValidity(items.length>Number(limits.maxFiles)?limits.countError:
+            total>Number(limits.maxTotalBytes)?limits.totalError:'');
         for (const item of items) {
             const f=item.file;
             if (!f.size || f.size>Number(input.dataset.maxFileBytes)) item.error=input.dataset.fileError;
@@ -79,7 +84,11 @@ window.lessonFileTransfers = function (input, panel, csrf) {
         if (error && !items.some(i=>i.rejected)) make('p',error,list).role='alert';
         rows.clear();
         if (!items.length) return;
-        make('header','الملفات المحددة: '+items.length+' · '+size(items.reduce((n,x)=>n+x.file.size,0)),list);
+        const header=make('header','الملفات المحددة: '+items.length+' · '+size(total),list);
+        clearButton=make('button','إزالة الكل',header);
+        clearButton.type='button';
+        clearButton.hidden=items.length<2;
+        clearButton.onclick=()=>{ if (window.confirm('إزالة جميع الملفات المحددة؟')) removeItems(items); };
         items.forEach(item=>{
             const f=item.file, row=make('article','',list), type=f.name.split('.').pop().slice(0,8).toUpperCase();
             const icon=make('i',/^(mp4|mov|webm)$/i.test(type)?'▶':/^(mp3|wav|ogg)$/i.test(type)?'♫':type.slice(0,4),row);
@@ -111,7 +120,7 @@ window.lessonFileTransfers = function (input, panel, csrf) {
             const remove=make('button','إزالة',buttons);
             remove.type='button';
             remove.setAttribute('aria-label','إزالة '+f.name);
-            remove.onclick=()=>removeItem(item);
+            remove.onclick=()=>removeItems([item]);
             rows.set(item,remove);
         });
         lock(editable);
@@ -119,8 +128,9 @@ window.lessonFileTransfers = function (input, panel, csrf) {
     let editable=false;
     function lock(allow=false) {
         editable=allow;
+        if (clearButton) clearButton.disabled=active || input.disabled;
         rows.forEach((remove,item)=>{
-            remove.disabled=active || (input.disabled && !allow) || (items.length>1 && typeof DataTransfer!=='function');
+            remove.disabled=active || (input.disabled && !allow);
             item.retry.hidden=!item.retryable || !allow || active;
         });
     }
@@ -130,6 +140,10 @@ window.lessonFileTransfers = function (input, panel, csrf) {
         item.error=null;
         item.retryable=false;
         item.row.dataset.state='uploading';
+        const row=item.row.getBoundingClientRect?.();
+        if (row && row.bottom > list.getBoundingClientRect().bottom) {
+            list.scrollTop += row.bottom-list.getBoundingClientRect().bottom;
+        }
         item.slot = item.slot || (crypto.randomUUID ? crypto.randomUUID() :
             'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{
                 const n=crypto.getRandomValues(new Uint8Array(1))[0]&15;
@@ -219,6 +233,6 @@ window.lessonFileTransfers = function (input, panel, csrf) {
         item.retry.hidden=false;
         paint('failed');
     }
-    return {send,lock,render,expire,rejected:()=>items.some(i=>i.rejected),tickets:()=>items.map(i=>i.ticket),
+    return {send,lock,render,expire,selected,clear:()=>{items=[];render();},rejected:()=>items.some(i=>i.rejected),tickets:()=>items.map(i=>i.ticket),
         forget:()=>items.forEach(i=>{delete i.ticket;delete i.slot;})};
 };

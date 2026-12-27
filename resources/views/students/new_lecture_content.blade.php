@@ -433,12 +433,14 @@ School
     <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
     <link rel="stylesheet" href="{{ asset('assets/css/lesson-workspace.css') }}?v=20261106-layout2">
     <link rel="stylesheet" href="{{ asset('student/assets/css/lesson-content-cards.css') }}?v=20261106-responsive3">
+    <link rel="stylesheet" href="{{ asset('student/assets/css/lesson-library.css') }}?v=1">
 
      @endsection
 @section('content')
+@php($showOtherLessonTabs = false)
 
 
-<div class="main-panel sp-content-page lc-page lc-lesson-page">
+<div class="main-panel sp-content-page lc-page lc-lesson-page sl-library">
     @if (session()->has('success'))
 
     <script>
@@ -555,21 +557,35 @@ School
                       <div class="row slc-workspace-row">
                           <div class="col-12 lc-tabs-column">
                               <div class="tab" role="tabpanel">
-                                  <!-- Nav tabs -->
-                                  <ul class="nav nav-tabs lc-tabs" role="tablist">
+                                  <header class="sl-heading">
+    <div><small>مكتبة الملفات · {{ $lesson->name }} · {{ $lecture->room->name }}</small>
+    <h2>{{ $lecture->name }}</h2></div>
+    <span>{{ count($lecture_others ?? []) }} منشورات</span>
+</header>
+<dialog id="sl-viewer" aria-labelledby="sl-filename" dir="rtl">
+    <header><bdi id="sl-filename" dir="auto"></bdi><button type="button" aria-label="إغلاق المعاينة" autofocus>×</button></header>
+    <div role="status"></div><section></section>
+    <footer><a download>تنزيل الملف</a><a data-pdf hidden target="_blank" rel="noopener">فتح في نافذة مستقلة</a></footer>
+</dialog>
+                                  <ul class="nav nav-tabs lc-tabs" @unless($showOtherLessonTabs) hidden @endunless role="tablist">
+@if ($showOtherLessonTabs)
                                       <li role="presentation"><a href="#Section1" id="lc-tab-Section1" aria-controls="Section1" aria-selected="false" tabindex="-1" role="tab" data-toggle="tab"><i class="fa fa-globe"></i> المحتوى العلمي</a></li>
+@endif
                                       <li role="presentation" class="active"><a href="#Section2" id="lc-tab-Section2" class="active" aria-controls="Section2" aria-selected="true" tabindex="0" role="tab" data-toggle="tab"><i class="fa fa-file"></i> الملفات</a></li>
+@if ($showOtherLessonTabs)
                                       <li role="presentation"><a href="#Section3" id="lc-tab-Section3" aria-selected="false" tabindex="-1" aria-controls="Section3" role="tab" data-toggle="tab"><i class="fa fa-tasks"></i> الوظائف</a></li>
                                       <li role="presentation"><a href="#Section4" id="lc-tab-Section4" aria-selected="false" tabindex="-1" aria-controls="Section4" role="tab" data-toggle="tab"><i class="fa fa-question"></i> الاختبارات</a></li>
                                       <li role="presentation"><a href="#Section5" id="lc-tab-Section5" aria-selected="false" tabindex="-1" aria-controls="Section5" role="tab" data-toggle="tab"><i class="fa fa-file-audio-o"></i> مقاطع الصوت</a></li>
                                       <li role="presentation"><a href="#Section6" id="lc-tab-Section6" aria-selected="false" tabindex="-1" aria-controls="Section6" role="tab" data-toggle="tab"><i class="fa fa-youtube-play"></i> مقاطع الفيديو</a></li>
                                       <li role="presentation"><a href="#Section7" id="lc-tab-Section7" aria-controls="Section7" aria-selected="false" tabindex="-1" role="tab" data-toggle="tab"><i class="fa fa-folder-open" aria-hidden="true"></i> ملفات الإشراف</a></li>
+@endif
                                   </ul>
                                   <!-- Tab panes -->
                                   <div class="tab-content tabs">
+@if ($showOtherLessonTabs)
                                       <div role="tabpanel" class="tab-pane fade" id="Section1" aria-labelledby="lc-tab-Section1">
                                           @if (empty($lesson->books) || count($lesson->books) === 0)
-                                              <p class="lc-empty" role="status">لا يوجد محتوى في هذا القسم حالياً.</p>
+                                              <p class="lc-empty" role="status">لا توجد ملفات لهذا الدرس بعد.</p>
                                           @endif
                                           <!--h3 style="text-align: center;">المحتوى العلمي</h3-->
                                           <!--start content-->
@@ -620,12 +636,12 @@ School
                         <!--end new cards-->
                                           <!--end content-->
                                       </div>
+@endif
                                       <div role="tabpanel" class="tab-pane active" id="Section2" aria-labelledby="lc-tab-Section2">
                                           @if (empty($lecture_others) || count($lecture_others) === 0)
                                               <p class="lc-empty" role="status">لا يوجد محتوى في هذا القسم حالياً.</p>
                                           @endif
-                                          <!--h3 style="text-align: center;">الملفات </h3-->
-                                          <div class="container" style="direction: ltr;">
+                                          <div class="container" dir="rtl">
                                               <div class="row" style="justify-content: center; margin:auto">
 
                                                 <!--start card tow-->
@@ -633,46 +649,17 @@ School
                                                 @foreach ($lecture_others as $lecture_other )
                                                  @if (!empty($lecture_other->upload_request_hash))
                                                      @include('students.partials.private_lesson_content', ['content'=>$lecture_other])
-                                                 @elseif(isset($lecture_other) &&  isset($lecture_other->addition))
-                                                <div class="col-md-4  step1">
-                                                  <div class="row box shape-1 animated bounceInLeft">
-                                                    <div class="col-md-4  shape">
-                                                      <div class="number">
-                                                        <h1><i class="material-icons md-56"
-                                                          style="color: #fff;
-                                                          font-size: 80px;
-                                                          position: relative;
-                                                          top: -10px;">&#xE873;</i></h1>
-                                                      </div>
-                                                    </div>
-                                                    <div class="col-md-8 ">
-                                                      <p> {{ $lecture_other->name_addition }}</p>
-                                                      <a href="{{ asset('storage/'.$lecture_other->addition) }}" class="slc-content-action">استعراض المحتوى</a>
-
-                                                    </div>
-
-                                                  </div>
-                                                </div>
-                                                 @elseif(isset($lecture_other) &&  isset($lecture_other->addition_link))
-                                                 <div class="col-md-4  step1">
-                                                  <div class="row box shape-1 animated bounceInLeft">
-                                                    <div class="col-md-4  shape">
-                                                      <div class="number">
-                                                        <h1><i class="material-icons md-56"
-                                                          style="color: #fff;
-                                                          font-size: 80px;
-                                                          position: relative;
-                                                          top: -10px;">&#xE873;</i></h1>
-                                                      </div>
-                                                    </div>    
-                                                    <div class="col-md-8 ">
-                                                      <p> {{ $lecture_other->name_addition }}</p>
-                                                      <a target=_blank href="{{$lecture_other->addition_link}}" class="slc-content-action">استعراض المحتوى</a>
-
-                                                    </div>
-
-                                                  </div>
-                                                </div>
+                                                 @elseif(isset($lecture_other->addition) || isset($lecture_other->addition_link))
+                                                    <article class="sl-publication">
+                                                        <h3>{{ $lecture_other->name_addition }}</h3>
+                                                        @if (filled($lecture_other->note ?? null))<div class="slc-teacher-note">{{ $lecture_other->note }}</div>@endif
+                                                        @if (isset($lecture_other->addition))
+                                                            <a class="slc-content-action" href="{{ asset('storage/'.$lecture_other->addition) }}" download>تنزيل الملف</a>
+                                                        @endif
+                                                        @if (isset($lecture_other->addition_link))
+                                                            <a class="slc-content-action" href="{{ $lecture_other->addition_link }}" target="_blank" rel="noopener">فتح الرابط</a>
+                                                        @endif
+                                                    </article>
                                                 @endif
                                                 @endforeach
 
@@ -685,6 +672,7 @@ School
                                                               <!--end content-->
 
                                       </div>
+@if ($showOtherLessonTabs)
                                       <div role="tabpanel" class="tab-pane fade" id="Section3" aria-labelledby="lc-tab-Section3">
                                           @if (empty($lecture_tests) || count($lecture_tests) === 0)
                                               <p class="lc-empty" role="status">لا يوجد محتوى في هذا القسم حالياً.</p>
@@ -1226,6 +1214,7 @@ School
                       <!--end new cards-->
                                         <!--end content-->
                                     </div>
+@endif
 
 
                                   </div>
@@ -1235,6 +1224,7 @@ School
                   </div>
                   <!--end tablist-->
               </div>
+@if ($showOtherLessonTabs)
 <!--new modal-->
  <div class="modal fade auto-off"id="demoModal4" tabindex="-1" role="dialog" aria-labelledby="demoModal" aria-hidden="true">
                     <div class="modal-dialog animated zoomInLeft modal-dialog-centered" role="document">
@@ -1364,6 +1354,7 @@ top: -30px;">
 
 
 
+@endif
           </div>
       </div>
   </div>
@@ -1371,6 +1362,8 @@ top: -30px;">
 </div>
 	@endsection
 	@section('js')
+<script defer src="{{ asset('student/assets/js/lesson-library.js') }}?v=1"></script>
+@if ($showOtherLessonTabs)
 <script src="{{ asset('assets/js/lesson-workspace.js') }}?v=20261106"></script>
 
   <script>
@@ -1428,4 +1421,5 @@ top: -30px;">
       }
     }
    </script>
+@endif
 	@endsection
